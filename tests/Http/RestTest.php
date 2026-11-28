@@ -25,6 +25,13 @@ final class RestTest extends HttpTestCase
         self::assertSame('method_not_allowed', $this->decode($r)['error']['code']);
     }
 
+    public function testApiRejectsAnUnlistedHost(): void
+    {
+        $r = $this->call('GET', '/api/v1/tasks', ['Host' => 'evil.example']);
+        self::assertSame(403, $r->status);
+        self::assertSame('host_not_allowed', $this->decode($r)['error']['code']);
+    }
+
     public function testUnknownPathsReturn404(): void
     {
         foreach (['/api/v1/nope', '/api/v1', '/ailleurs'] as $path) {

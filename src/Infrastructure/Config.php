@@ -9,11 +9,13 @@ final class Config
     public const ENVIRONMENTS = ['local', 'test', 'production'];
     public const DEFAULT_PORTAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
     public const DEFAULT_MCP_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
+    public const DEFAULT_REST_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
     /**
      * @param list<string> $mcpAllowedOrigins
      * @param list<string> $portalAllowedHosts noms d'hôte (sans port) acceptés dans `Host` par le portail
      * @param list<string> $mcpAllowedHosts noms d'hôte (sans port) acceptés dans `Host` par POST /mcp
+     * @param list<string> $restAllowedHosts noms d'hôte (sans port) acceptés dans `Host` par REST
      * @param string $appBasePath préfixe d'URL normalisé : `''` (aucun) ou `/seg[/seg...]` sans barre finale
      */
     public function __construct(
@@ -27,6 +29,10 @@ final class Config
         public readonly array $portalAllowedHosts = self::DEFAULT_PORTAL_HOSTS,
         public readonly array $mcpAllowedHosts = self::DEFAULT_MCP_HOSTS,
         public readonly string $appBasePath = '',
+        public readonly string $authBearerToken = '',
+        public readonly string $portalPasswordHash = '',
+        public readonly string $portalLoginRateLimitKey = '',
+        public readonly array $restAllowedHosts = self::DEFAULT_REST_HOSTS,
     ) {
     }
 
@@ -42,6 +48,20 @@ final class Config
                 throw new \InvalidArgumentException("Variable de configuration manquante : $key.");
             }
         }
+        foreach (['AUTH_BEARER_TOKEN', 'PORTAL_PASSWORD_HASH', 'PORTAL_LOGIN_RATE_LIMIT_KEY'] as $key) {
+            if (($env[$key] ?? '') === '') {
+                throw new \InvalidArgumentException("Variable de configuration manquante : $key.");
+            }
+        }
+        if (strlen($env['AUTH_BEARER_TOKEN']) < 32) {
+            throw new \InvalidArgumentException('AUTH_BEARER_TOKEN invalide.');
+        }
+        if ((password_get_info($env['PORTAL_PASSWORD_HASH'])['algoName'] ?? 'unknown') === 'unknown') {
+            throw new \InvalidArgumentException('PORTAL_PASSWORD_HASH invalide.');
+        }
+        if (strlen($env['PORTAL_LOGIN_RATE_LIMIT_KEY']) < 32) {
+            throw new \InvalidArgumentException('PORTAL_LOGIN_RATE_LIMIT_KEY invalide.');
+        }
         $port = $env['DB_PORT'] ?? '5432';
         if (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
             throw new \InvalidArgumentException('DB_PORT invalide.');
@@ -53,6 +73,7 @@ final class Config
         // Hôtes du portail : minuscules; variable absente ou vide = défaut (local seulement).
         $hosts = self::hostList($env['PORTAL_ALLOWED_HOSTS'] ?? '');
         $mcpHosts = self::hostList($env['MCP_ALLOWED_HOSTS'] ?? '');
+        $restHosts = self::hostList($env['REST_ALLOWED_HOSTS'] ?? '');
 
         return new self(
             $appEnv,
@@ -65,6 +86,10 @@ final class Config
             $hosts === [] ? self::DEFAULT_PORTAL_HOSTS : $hosts,
             $mcpHosts === [] ? self::DEFAULT_MCP_HOSTS : $mcpHosts,
             self::basePath($env['APP_BASE_PATH'] ?? ''),
+            $env['AUTH_BEARER_TOKEN'],
+            $env['PORTAL_PASSWORD_HASH'],
+            $env['PORTAL_LOGIN_RATE_LIMIT_KEY'],
+            $restHosts === [] ? self::DEFAULT_REST_HOSTS : $restHosts,
         );
     }
 

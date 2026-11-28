@@ -14,6 +14,7 @@ use Actions\Http\Response;
 use Actions\Infrastructure\Migrator;
 use Actions\Portal\PortalAdapter;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 
 /** Portail B2 (actions requises, changement d'état, réouverture) : Kernel -> PortalAdapter -> TaskService -> PostgreSQL réel. */
 final class PortalTasksActionsTest extends DbTestCase
@@ -139,7 +140,7 @@ final class PortalTasksActionsTest extends DbTestCase
         $this->assertHtml($r, 409);
         self::assertStringContainsString('Ajouter cette action requise créerait un cycle.', $r->body);
         self::assertSame($before, $this->snapshot(), 'aucun lien créé, tâches inchangées');
-        $rest = $this->kernel->handle(new Request('PUT', '/api/v1/tasks/' . $b['id'] . '/required-actions/' . $a['id']));
+        $rest = $this->kernel->handle(new Request('PUT', '/api/v1/tasks/' . $b['id'] . '/required-actions/' . $a['id'], TestCredentials::authenticatedHeaders()));
         self::assertSame(409, $rest->status);
         self::assertSame('dependency_cycle', json_decode($rest->body, true)['error']['code']);
     }
@@ -168,7 +169,7 @@ final class PortalTasksActionsTest extends DbTestCase
         self::assertStringContainsString('Une tâche ne peut pas se requérir elle-même.', $r->body);
         self::assertStringContainsString('role="alert"', $r->body);
         self::assertSame($before, $this->snapshot());
-        $rest = $this->kernel->handle(new Request('PUT', '/api/v1/tasks/' . $a['id'] . '/required-actions/' . $a['id']));
+        $rest = $this->kernel->handle(new Request('PUT', '/api/v1/tasks/' . $a['id'] . '/required-actions/' . $a['id'], TestCredentials::authenticatedHeaders()));
         self::assertSame('dependency_self', json_decode($rest->body, true)['error']['code']);
     }
 
@@ -424,11 +425,11 @@ final class PortalTasksActionsTest extends DbTestCase
         $this->addLink($main['id'], $req['id']);
         $this->service->changeStatus($main['id'], 'in_progress');
         $portal = $this->changeTo($main['id'], 'done');
-        $rest = $this->kernel->handle(new Request('PATCH', '/api/v1/tasks/' . $main['id'], [], '{"status":"done"}'));
+        $rest = $this->kernel->handle(new Request('PATCH', '/api/v1/tasks/' . $main['id'], TestCredentials::authenticatedHeaders(), '{"status":"done"}'));
         self::assertSame($rest->status, $portal->status);
         self::assertSame('required_actions_not_done', json_decode($rest->body, true)['error']['code']);
         $portal = $this->changeTo($req['id'], 'done');
-        $rest = $this->kernel->handle(new Request('PATCH', '/api/v1/tasks/' . $req['id'], [], '{"status":"done"}'));
+        $rest = $this->kernel->handle(new Request('PATCH', '/api/v1/tasks/' . $req['id'], TestCredentials::authenticatedHeaders(), '{"status":"done"}'));
         self::assertSame($rest->status, $portal->status);
         self::assertSame('status_transition_invalid', json_decode($rest->body, true)['error']['code']);
     }

@@ -7,8 +7,10 @@ namespace Actions\Rest;
 use Actions\Application\DatabaseUnavailable;
 use Actions\Application\Diagnostic;
 use Actions\Application\DomainError;
+use Actions\Http\BearerAuthentication;
 use Actions\Http\DomainStatus;
 use Actions\Http\ErrorBody;
+use Actions\Http\HostGuard;
 use Actions\Http\PathId;
 use Actions\Http\Request;
 use Actions\Http\Response;
@@ -20,11 +22,21 @@ final class RestAdapter
         private readonly Diagnostic $diagnostic,
         private readonly TaskController $tasks,
         private readonly ProjectController $projects,
+        private readonly string $bearerToken = '',
+        private readonly array $allowedHosts = [],
     ) {
     }
 
     public function handle(Request $request): Response
     {
+        if ($request->path !== '/api/v1/health'
+            && !BearerAuthentication::matches($request->header('authorization'), $this->bearerToken)) {
+            return BearerAuthentication::unauthorized();
+        }
+        if (!HostGuard::allows($request->header('host'), $this->allowedHosts)) {
+            return self::error(403, 'host_not_allowed', 'Hôte non autorisé.');
+        }
+
         try {
             return $this->route($request);
         } catch (DomainError $e) {

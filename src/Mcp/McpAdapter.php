@@ -10,6 +10,7 @@ use Actions\Application\DomainError;
 use Actions\Application\ProjectService;
 use Actions\Application\TaskService;
 use Actions\Http\DomainStatus;
+use Actions\Http\BearerAuthentication;
 use Actions\Http\ErrorBody;
 use Actions\Http\HostGuard;
 use Actions\Http\JsonObject;
@@ -35,6 +36,7 @@ final class McpAdapter
         ProjectService $projects,
         private readonly array $allowedOrigins = [],
         private readonly array $allowedHosts = [],
+        private readonly string $bearerToken = '',
     ) {
         $this->tools = new TaskTools($tasks, $projects);
     }
@@ -55,6 +57,9 @@ final class McpAdapter
     {
         if ($request->method !== 'POST') {
             return new Response(405, ['Allow' => 'POST', 'Content-Type' => 'text/plain; charset=utf-8'], 'Méthode non autorisée.');
+        }
+        if (!BearerAuthentication::matches($request->header('authorization'), $this->bearerToken)) {
+            return BearerAuthentication::unauthorized();
         }
         if (!HostGuard::allows($request->header('Host'), $this->allowedHosts)) {
             return new Response(403, ['Content-Type' => 'text/plain; charset=utf-8'], 'Hôte non autorisé.');

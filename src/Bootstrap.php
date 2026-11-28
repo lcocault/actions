@@ -14,6 +14,7 @@ use Actions\Http\Kernel;
 use Actions\Infrastructure\Config;
 use Actions\Infrastructure\Database;
 use Actions\Mcp\McpAdapter;
+use Actions\Portal\LoginAttemptLimiter;
 use Actions\Portal\NativeSession;
 use Actions\Portal\PortalAdapter;
 use Actions\Portal\Session;
@@ -75,6 +76,7 @@ final class Bootstrap
         $overview = self::projectOverviewService($config, $today);
         $basePath = $config->appBasePath;
         $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+        $connect = self::connection($config);
 
         return new Kernel(
             new PortalAdapter(
@@ -85,9 +87,11 @@ final class Bootstrap
                 $config->portalAllowedHosts,
                 basePath: $basePath,
                 today: $today,
+                loginAttempts: new LoginAttemptLimiter($connect, $config->portalLoginRateLimitKey),
+                portalPasswordHash: $config->portalPasswordHash,
             ),
-            new RestAdapter($diagnostic, new TaskController($tasks, $basePath), new ProjectController($projects, $basePath)),
-            new McpAdapter($diagnostic, $tasks, $projects, $config->mcpAllowedOrigins, $config->mcpAllowedHosts),
+            new RestAdapter($diagnostic, new TaskController($tasks, $basePath), new ProjectController($projects, $basePath), $config->authBearerToken, $config->restAllowedHosts),
+            new McpAdapter($diagnostic, $tasks, $projects, $config->mcpAllowedOrigins, $config->mcpAllowedHosts, $config->authBearerToken),
             $basePath,
         );
     }

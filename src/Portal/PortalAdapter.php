@@ -46,6 +46,8 @@ final class PortalAdapter
         ?View $view = null,
         string $basePath = '',
         ?\Closure $today = null,
+        private readonly ?LoginAttemptLimiter $loginAttempts = null,
+        private readonly string $portalPasswordHash = '',
     ) {
         $this->renderer = new Renderer($view ?? new View(prefix: $basePath), $session);
         $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday());
@@ -73,11 +75,15 @@ final class PortalAdapter
             return $this->renderer->error(403, 'Accès refusé', 'Le portail refuse cette adresse d\'accès. Ouvrez-le par http://127.0.0.1 ou http://localhost (avec le même port), ou faites déclarer ce nom d\'hôte par l\'administrateur. Rien n\'a été enregistré.');
         }
 
-        // 2. Méthode et route.
+        // 2. Route et protection de la session.
         $handlers = $this->route($request);
         if ($handlers === null) {
             return $this->notFound();
         }
+        if ($request->path !== '/login' && !$this->session->isAuthenticated()) {
+            return $this->renderer->redirect('/login', $request->method === 'POST' ? 303 : 302);
+        }
+        // 3. Méthode.
         $handler = $handlers[$request->method] ?? null;
         if ($handler === null) {
             return new Response(405, [
@@ -86,7 +92,7 @@ final class PortalAdapter
             ], 'Méthode non autorisée.');
         }
 
-        // 3. Origin et jeton CSRF pour toute requête qui écrit.
+        // 4. Origin et jeton CSRF pour toute requête qui écrit.
         if ($request->method === 'POST') {
             if (!self::originAllowed($request->header('origin'), $host)) {
                 return $this->renderer->error(403, 'Requête refusée', 'Requête refusée : elle ne provient pas du portail lui-même (origine différente de l\'adresse du portail). Ouvrez le portail à son adresse habituelle, rechargez la page et recommencez. Rien n\'a été enregistré.');
@@ -104,6 +110,12 @@ final class PortalAdapter
     private function route(Request $request): ?array
     {
         $path = $request->path;
+        if ($path === '/login') {
+            return ['GET' => fn (): Response => $this->renderer->login(), 'POST' => fn (): Response => $this->login($request)];
+        }
+        if ($path === '/logout') {
+            return ['POST' => fn (): Response => $this->logout()];
+        }
         if ($path === '/') {
             return ['GET' => fn (): Response => $this->renderer->redirect('/tasks', 302)];
         }
@@ -146,6 +158,31 @@ final class PortalAdapter
             'required-actions' => ['POST' => fn (): Response => $this->pages->addRequiredAction($id, $request)],
             default => ['GET' => fn (): Response => $this->pages->deleteConfirm($id), 'POST' => fn (): Response => $this->pages->delete($id)],
         };
+    }
+
+    private function login(Request $request): Response
+    {
+        if ($this->loginAttempts === null || $this->portalPasswordHash === '') {
+            return $this->renderer->error(503, 'Service indisponible', 'Service indisponible.');
+        }
+        if (!$this->loginAttempts->begin($request->clientIp)) {
+            return $this->renderer->login(429, 'Trop de tentatives. Réessayez plus tard.');
+        }
+        $password = $request->form['password'] ?? null;
+        if (!is_string($password) || !password_verify($password, $this->portalPasswordHash)) {
+            return $this->renderer->login(401, 'Identifiants invalides.');
+        }
+        $this->loginAttempts->clear($request->clientIp);
+        $this->session->authenticate();
+
+        return $this->renderer->redirect('/tasks');
+    }
+
+    private function logout(): Response
+    {
+        $this->session->logout();
+
+        return $this->renderer->redirect('/login');
     }
 
     /** @return ?array<string,\Closure():Response> */

@@ -11,6 +11,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** Portail des projets (gestion, vue projet, synthèse, matrice) : Kernel -> PortalAdapter -> services -> PostgreSQL réel. */
@@ -157,7 +158,7 @@ final class PortalProjectsTest extends DbTestCase
         self::assertStringContainsString('href="#f-' . $field . '"', $r->body, 'résumé relié au champ');
         self::assertStringContainsString('value="' . htmlspecialchars($name, ENT_QUOTES) . '"', $r->body, 'saisie conservée');
         // Parité : REST répond le même code et le même statut.
-        $rest = $this->kernel->handle(new Request('POST', '/api/v1/projects', [], json_encode(['name' => $name, 'category' => $category], JSON_THROW_ON_ERROR)));
+        $rest = $this->kernel->handle(new Request('POST', '/api/v1/projects', TestCredentials::authenticatedHeaders(), json_encode(['name' => $name, 'category' => $category], JSON_THROW_ON_ERROR)));
         self::assertSame($status, $rest->status, $rest->body);
         self::assertSame($code, json_decode($rest->body, true)['error']['code']);
         self::assertSame($snapshot, $this->names());
@@ -273,7 +274,7 @@ final class PortalProjectsTest extends DbTestCase
         self::assertSame(6, $this->projectCount());
         self::assertSame(2, (int) $this->pdo->query('SELECT count(*) FROM tasks')->fetchColumn());
         // Parité REST
-        $rest = $this->kernel->handle(new Request('DELETE', '/api/v1/projects/' . $id));
+        $rest = $this->kernel->handle(new Request('DELETE', '/api/v1/projects/' . $id, TestCredentials::authenticatedHeaders()));
         self::assertSame(409, $rest->status);
         self::assertSame('project_in_use', json_decode($rest->body, true)['error']['code']);
     }

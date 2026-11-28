@@ -7,6 +7,7 @@ namespace Actions\Tests\Integration;
 use Actions\Bootstrap;
 use Actions\Http\Kernel;
 use Actions\Http\Request;
+use Actions\Tests\Support\TestCredentials;
 
 /** Outil MCP `list_projects` (lecture seule) : parité d'octets avec `GET /api/v1/projects`. */
 final class McpListProjectsTest extends DbTestCase
@@ -24,7 +25,7 @@ final class McpListProjectsTest extends DbTestCase
     private function rpc(string $method, string $paramsJson): array
     {
         $body = '{"jsonrpc":"2.0","id":5,"method":' . json_encode($method) . ',"params":' . $paramsJson . '}';
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => '127.0.0.1:8080', 'content-type' => 'application/json'], $body));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => '127.0.0.1:8080', 'content-type' => 'application/json']), $body));
         self::assertSame(200, $r->status, $r->body);
 
         return json_decode($r->body, true, 64, JSON_THROW_ON_ERROR);
@@ -55,7 +56,7 @@ final class McpListProjectsTest extends DbTestCase
     public function testResultIsByteIdenticalToRestList(): void
     {
         Bootstrap::taskService($this->config)->create(['title' => 'T', 'project' => 'OPF']);
-        $rest = $this->kernel->handle(new Request('GET', '/api/v1/projects'));
+        $rest = $this->kernel->handle(new Request('GET', '/api/v1/projects', TestCredentials::authenticatedHeaders()));
         $rpc = $this->call('list_projects');
         self::assertFalse($rpc['result']['isError']);
         self::assertSame($rest->body, $rpc['result']['content'][0]['text']);
@@ -66,9 +67,9 @@ final class McpListProjectsTest extends DbTestCase
 
     public function testReflectsCreationAndRenameDoneByRest(): void
     {
-        $this->kernel->handle(new Request('POST', '/api/v1/projects', [], '{"name":"Nouveau","category":"Pro"}'));
+        $this->kernel->handle(new Request('POST', '/api/v1/projects', TestCredentials::authenticatedHeaders(), '{"name":"Nouveau","category":"Pro"}'));
         $id = $this->projectId('OPF');
-        $this->kernel->handle(new Request('PATCH', '/api/v1/projects/' . $id, [], '{"name":"Renommé"}'));
+        $this->kernel->handle(new Request('PATCH', '/api/v1/projects/' . $id, TestCredentials::authenticatedHeaders(), '{"name":"Renommé"}'));
         $names = array_column(json_decode($this->call('list_projects')['result']['content'][0]['text'], true), 'name');
         self::assertContains('Nouveau', $names);
         self::assertContains('Renommé', $names);

@@ -11,6 +11,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 
 /**
  * Champs « Projet » (désormais obligatoire et configurable, catégorie dérivée) et « Conclusions » : couche commune,
@@ -39,7 +40,7 @@ final class ProjectConclusionsTest extends DbTestCase
     /** @param array<string,mixed> $query */
     private function rest(string $method, string $path, mixed $body = null, array $query = []): Response
     {
-        return $this->kernel->handle(new Request($method, $path, [], $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
+        return $this->kernel->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
     }
 
     /** @return array<string,mixed> */
@@ -58,7 +59,7 @@ final class ProjectConclusionsTest extends DbTestCase
     private function rpc(string $name, array $arguments): array
     {
         $body = json_encode(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments === [] ? new \stdClass() : $arguments]], JSON_THROW_ON_ERROR);
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => self::HOST, 'content-type' => 'application/json'], $body));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => self::HOST, 'content-type' => 'application/json']), $body));
         self::assertSame(200, $r->status, $r->body);
 
         return $this->json($r);

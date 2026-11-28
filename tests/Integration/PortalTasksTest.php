@@ -16,6 +16,7 @@ use Actions\Portal\Messages;
 use Actions\Portal\PortalAdapter;
 use Actions\Portal\TaskForm;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** Portail B1 (consulter, créer, modifier, supprimer) : Kernel -> PortalAdapter -> TaskService -> PostgreSQL réel. */
@@ -338,7 +339,7 @@ final class PortalTasksTest extends DbTestCase
             self::assertSame($code, $e->code());
             $expectedMessage = Messages::for($e);
         }
-        $rest = $this->kernel->handle(new Request('POST', '/api/v1/tasks', [], json_encode($input, JSON_THROW_ON_ERROR)));
+        $rest = $this->kernel->handle(new Request('POST', '/api/v1/tasks', TestCredentials::authenticatedHeaders(), json_encode($input, JSON_THROW_ON_ERROR)));
         self::assertSame(422, $rest->status);
         self::assertSame($code, json_decode($rest->body, true)['error']['code']);
 
@@ -736,7 +737,7 @@ final class PortalTasksTest extends DbTestCase
         $r = $this->get('/');
         self::assertSame(302, $r->status);
         self::assertSame('/tasks', $r->headers['Location']);
-        self::assertSame(200, $this->kernel->handle(new Request('GET', '/api/v1/health'))->status);
-        self::assertSame(200, $this->kernel->handle(new Request('GET', '/api/v1/tasks'))->status);
+        self::assertSame(200, $this->kernel->handle(new Request('GET', '/api/v1/health', TestCredentials::authenticatedHeaders()))->status);
+        self::assertSame(200, $this->kernel->handle(new Request('GET', '/api/v1/tasks', TestCredentials::authenticatedHeaders()))->status);
     }
 }

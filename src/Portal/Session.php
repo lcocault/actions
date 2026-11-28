@@ -13,6 +13,12 @@ interface Session
 {
     public function csrfToken(): string;
 
+    public function isAuthenticated(): bool;
+
+    public function authenticate(): void;
+
+    public function logout(): void;
+
     /** @param array<string,mixed> $message */
     public function flash(array $message): void;
 

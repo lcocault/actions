@@ -11,6 +11,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -427,16 +428,16 @@ final class PortalMatrixLinksTest extends DbTestCase
     public function testRestAndMcpDoNotGainTheUrgencyFilters(): void
     {
         $this->populate();
-        $rest = $this->kernel->handle(new Request('GET', '/api/v1/tasks', [], '', ['urgency' => 'week']));
+        $rest = $this->kernel->handle(new Request('GET', '/api/v1/tasks', TestCredentials::authenticatedHeaders(), '', ['urgency' => 'week']));
         self::assertSame(200, $rest->status, 'REST : urgency ignoré');
-        $all = $this->kernel->handle(new Request('GET', '/api/v1/tasks'));
+        $all = $this->kernel->handle(new Request('GET', '/api/v1/tasks', TestCredentials::authenticatedHeaders()));
         self::assertSame($all->body, $rest->body, 'REST : liste complète, non filtrée');
-        $noDate = $this->kernel->handle(new Request('GET', '/api/v1/tasks', [], '', ['no_due_date' => '1']));
+        $noDate = $this->kernel->handle(new Request('GET', '/api/v1/tasks', TestCredentials::authenticatedHeaders(), '', ['no_due_date' => '1']));
         self::assertSame($all->body, $noDate->body);
 
         foreach (['urgency' => 'week', 'no_due_date' => '1'] as $key => $value) {
             $body = json_encode(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => 'list_tasks', 'arguments' => [$key => $value]]], JSON_THROW_ON_ERROR);
-            $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => self::HOST, 'content-type' => 'application/json'], $body));
+            $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => self::HOST, 'content-type' => 'application/json']), $body));
             $rpc = json_decode($r->body, true, 64, JSON_THROW_ON_ERROR);
             self::assertTrue($rpc['result']['isError'], "MCP : $key refusé");
             self::assertSame('field_unknown', json_decode($rpc['result']['content'][0]['text'], true)['error']['code']);

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Actions\Portal;
 
-/** Session PHP native : cookie `actions_session` (HttpOnly, SameSite=Strict, Secure si HTTPS), durée = navigateur. */
+/** Session PHP native : cookie `actions_session` (HttpOnly, SameSite=Strict, Secure si HTTPS), durée maximale = 8 h. */
 final class NativeSession implements Session
 {
     private const COOKIE = 'actions_session';
+    private const MAX_AGE = 28_800;
+    private const IDLE_TIMEOUT = 1_800;
 
     public function __construct(private readonly bool $secure = false, private readonly string $cookiePath = '/')
     {
@@ -23,6 +25,54 @@ final class NativeSession implements Session
         }
 
         return $token;
+    }
+
+    public function isAuthenticated(): bool
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE && !isset($_COOKIE[self::COOKIE])) {
+            return false;
+        }
+        $this->start();
+        $created = $_SESSION['authenticated_at'] ?? null;
+        $activity = $_SESSION['last_activity'] ?? null;
+        $now = time();
+        if (!is_int($created) || !is_int($activity)
+            || $now < $created || $now < $activity
+            || $now - $created >= self::MAX_AGE || $now - $activity >= self::IDLE_TIMEOUT) {
+            unset($_SESSION['authenticated_at'], $_SESSION['last_activity']);
+
+            return false;
+        }
+        $_SESSION['last_activity'] = $now;
+
+        return true;
+    }
+
+    public function authenticate(): void
+    {
+        $this->start();
+        if (!session_regenerate_id(true)) {
+            throw new \RuntimeException('Session indisponible.');
+        }
+        $now = time();
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        $_SESSION['authenticated_at'] = $now;
+        $_SESSION['last_activity'] = $now;
+    }
+
+    public function logout(): void
+    {
+        $this->start();
+        $_SESSION = [];
+        $name = session_name();
+        session_destroy();
+        setcookie($name, '', [
+            'expires' => time() - 3600,
+            'path' => $this->cookiePath,
+            'secure' => $this->secure,
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
     }
 
     public function flash(array $message): void
@@ -70,7 +120,8 @@ final class NativeSession implements Session
             'cookie_samesite' => 'Strict',
             'cookie_secure' => $this->secure,
             'cookie_path' => $this->cookiePath,
-            'cookie_lifetime' => 0,
+            'cookie_lifetime' => self::MAX_AGE,
+            'gc_maxlifetime' => self::MAX_AGE,
             'use_strict_mode' => true,
             'use_only_cookies' => true,
             'cache_limiter' => '', // les en-têtes de cache sont posés par le portail
