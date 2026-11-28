@@ -113,6 +113,36 @@ final class Labels
         return $utc->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y H:i');
     }
 
+    /** Instant planifié en Europe/Paris, avec secondes et décalage pour distinguer les heures ambiguës. */
+    public static function scheduleDateTime(?string $iso): string
+    {
+        if ($iso === null) {
+            return '';
+        }
+        try {
+            $date = new \DateTimeImmutable($iso, new \DateTimeZone('UTC'));
+        } catch (\Exception) {
+            return $iso;
+        }
+
+        return $date->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y H:i:s P');
+    }
+
+    /** Valeur RFC 3339 préremplie dans le formulaire, conservant la précision des microsecondes. */
+    public static function scheduleInput(?string $iso): string
+    {
+        if ($iso === null) {
+            return '';
+        }
+        try {
+            $date = new \DateTimeImmutable($iso, new \DateTimeZone('UTC'));
+        } catch (\Exception) {
+            return '';
+        }
+
+        return $date->setTimezone(new \DateTimeZone('Europe/Paris'))->format('Y-m-d\TH:i:s.uP');
+    }
+
     public static function duration(?int $minutes): string
     {
         if ($minutes === null) {

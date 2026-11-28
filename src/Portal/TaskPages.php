@@ -112,8 +112,17 @@ final class TaskPages
      *
      * @param array<string,mixed> $task
      * @param ?array{message:string,items:list<array{id:int,title:string,status:string}>} $stateError
+     * @param array{starts_at?:string,ends_at?:string} $scheduleValues
      */
-    private function detail(array $task, int $status = 200, ?array $stateError = null, ?string $requiredError = null, string $requiredInput = ''): Response
+    private function detail(
+        array $task,
+        int $status = 200,
+        ?array $stateError = null,
+        ?string $requiredError = null,
+        string $requiredInput = '',
+        ?string $scheduleError = null,
+        array $scheduleValues = [],
+    ): Response
     {
         // Task.required_actions ne porte que {id, title} : l'état des actions requises et la liste des
         // candidats viennent d'un seul list().
@@ -131,6 +140,7 @@ final class TaskPages
                 'target' => $target->value,
                 'label' => Labels::transition($task['status'], $target->value),
                 'reopenPage' => $task['status'] === 'done' && $task['recurrence'] !== null, // PW9 : avertissement
+                'unschedule' => $task['status'] === 'scheduled' && $target->value === 'todo',
             ];
         }
 
@@ -143,6 +153,11 @@ final class TaskPages
             'stateError' => $stateError,
             'requiredError' => $requiredError,
             'requiredInput' => $requiredInput,
+            'scheduleError' => $scheduleError,
+            'scheduleValues' => $scheduleValues + [
+                'starts_at' => Labels::scheduleInput($task['scheduled_start_at']),
+                'ends_at' => Labels::scheduleInput($task['scheduled_end_at']),
+            ],
             'csrf' => $this->renderer->csrf(),
         ]);
     }
@@ -205,6 +220,42 @@ final class TaskPages
             $flash['link'] = ['label' => 'Voir la prochaine occurrence', 'path' => '/tasks/' . $next['id']];
         }
         $this->renderer->flash($flash);
+
+        return $this->renderer->redirect('/tasks/' . $id);
+    }
+
+    public function schedule(int $id, Request $request): Response
+    {
+        $task = $this->tasks->get($id);
+        $startsAt = $request->form['starts_at'] ?? null;
+        $endsAt = $request->form['ends_at'] ?? null;
+        $values = [
+            'starts_at' => is_string($startsAt) ? $startsAt : '',
+            'ends_at' => is_string($endsAt) ? $endsAt : '',
+        ];
+        try {
+            $this->tasks->schedule($id, $startsAt, $endsAt);
+        } catch (TaskNotFound $e) {
+            throw $e;
+        } catch (DomainError $e) {
+            return $this->detail($task, DomainStatus::of($e) ?? 500, scheduleError: Messages::for($e), scheduleValues: $values);
+        }
+        $this->renderer->flash(['type' => 'success', 'text' => 'Tâche planifiée.']);
+
+        return $this->renderer->redirect('/tasks/' . $id);
+    }
+
+    public function unschedule(int $id): Response
+    {
+        $task = $this->tasks->get($id);
+        try {
+            $this->tasks->unschedule($id);
+        } catch (TaskNotFound $e) {
+            throw $e;
+        } catch (DomainError $e) {
+            return $this->detail($task, DomainStatus::of($e) ?? 500, scheduleError: Messages::for($e));
+        }
+        $this->renderer->flash(['type' => 'success', 'text' => 'Planification supprimée. Tâche remise à faire.']);
 
         return $this->renderer->redirect('/tasks/' . $id);
     }
