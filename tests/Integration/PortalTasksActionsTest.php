@@ -246,7 +246,7 @@ final class PortalTasksActionsTest extends DbTestCase
     {
         $a = $this->seed('A');
         $before = $this->snapshot();
-        foreach (['/tasks/1/required-actions', '/tasks/1/required-actions/1/delete', '/tasks/1/status'] as $path) {
+        foreach (['/tasks/1/required-actions', '/tasks/1/required-actions/1/delete', '/tasks/1/status', '/tasks/1/schedule', '/tasks/1/unschedule'] as $path) {
             $r = $this->get($path);
             self::assertSame(405, $r->status, $path);
             self::assertSame('POST', $r->headers['Allow']);
@@ -338,6 +338,83 @@ final class PortalTasksActionsTest extends DbTestCase
             self::assertNull($updated['scheduled_start_at']);
             self::assertNull($updated['scheduled_end_at']);
         }
+    }
+
+    public function testPortalCanScheduleReplanAndUnscheduleWithoutJavaScript(): void
+    {
+        $task = $this->seed('À planifier');
+        $id = $task['id'];
+        $form = $this->get('/tasks/' . $id)->body;
+        self::assertStringContainsString('action="/tasks/' . $id . '/schedule"', $form);
+        self::assertStringContainsString('name="starts_at"', $form);
+        self::assertStringContainsString('name="ends_at"', $form);
+        self::assertStringContainsString('name="_csrf" value="' . $this->session->csrfToken() . '"', $form);
+        self::assertStringNotContainsString('<script', $form);
+
+        $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
+            'starts_at' => '2099-01-01T10:00:00Z',
+            'ends_at' => '2099-01-01T11:00:00Z',
+        ]), '/tasks/' . $id);
+        $scheduled = $this->service->get($id);
+        self::assertSame('scheduled', $scheduled['status']);
+        self::assertSame('2099-01-01T10:00:00.000000Z', $scheduled['scheduled_start_at']);
+        $detail = $this->get('/tasks/' . $id)->body;
+        self::assertStringContainsString('Plage planifiée : du 01/01/2099 11:00:00 +01:00 au 01/01/2099 12:00:00 +01:00.', $detail);
+        self::assertStringContainsString('name="starts_at" value="2099-01-01T11:00:00.000000+01:00"', $detail);
+        self::assertStringContainsString('action="/tasks/' . $id . '/unschedule"', $detail);
+        $list = $this->get('/tasks')->body;
+        self::assertStringContainsString('status-scheduled">Planifiée</span>', $list);
+        self::assertStringContainsString('Du 01/01/2099 11:00:00 +01:00 au 01/01/2099 12:00:00 +01:00', $list);
+
+        $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
+            'starts_at' => '2099-01-01T12:00:00Z',
+            'ends_at' => '2099-01-01T13:00:00Z',
+        ]), '/tasks/' . $id);
+        self::assertSame('2099-01-01T12:00:00.000000Z', $this->service->get($id)['scheduled_start_at']);
+        $this->assertRedirect($this->post('/tasks/' . $id . '/unschedule'), '/tasks/' . $id);
+        $todo = $this->service->get($id);
+        self::assertSame('todo', $todo['status']);
+        self::assertNull($todo['scheduled_start_at']);
+        self::assertNull($todo['scheduled_end_at']);
+        self::assertStringContainsString('Planification supprimée. Tâche remise à faire.', $this->get('/tasks/' . $id)->body);
+    }
+
+    public function testSchedulingRefusalsDisplayExistingMessagesAndDoNotWrite(): void
+    {
+        $invalid = $this->seed('Date invalide');
+        $response = $this->post('/tasks/' . $invalid['id'] . '/schedule', [
+            'starts_at' => 'pas une date',
+            'ends_at' => '2099-01-01T11:00:00Z',
+        ]);
+        $this->assertHtml($response, 422);
+        self::assertStringContainsString('Date-heure RFC 3339 avec décalage explicite attendue.', $response->body);
+        self::assertStringContainsString('value="pas une date"', $response->body);
+        self::assertSame('todo', $this->service->get($invalid['id'])['status']);
+
+        $first = $this->seed('Première');
+        $second = $this->seed('Chevauchante');
+        $this->post('/tasks/' . $first['id'] . '/schedule', [
+            'starts_at' => '2099-01-01T10:00:00Z',
+            'ends_at' => '2099-01-01T11:00:00Z',
+        ]);
+        $conflict = $this->post('/tasks/' . $second['id'] . '/schedule', [
+            'starts_at' => '2099-01-01T10:30:00Z',
+            'ends_at' => '2099-01-01T11:30:00Z',
+        ]);
+        $this->assertHtml($conflict, 409);
+        self::assertStringContainsString('La plage chevauche « Première » (2099-01-01T10:00:00.000000Z — 2099-01-01T11:00:00.000000Z).', $conflict->body);
+        self::assertSame('todo', $this->service->get($second['id'])['status']);
+
+        $required = $this->seed('Prérequis');
+        $dependent = $this->seed('Dépendante');
+        $this->addLink($dependent['id'], $required['id']);
+        $refused = $this->post('/tasks/' . $dependent['id'] . '/schedule', [
+            'starts_at' => '2099-01-02T10:00:00Z',
+            'ends_at' => '2099-01-02T11:00:00Z',
+        ]);
+        $this->assertHtml($refused, 409);
+        self::assertStringContainsString('La planification est incompatible avec « Prérequis » (non planifié).', $refused->body);
+        self::assertSame('todo', $this->service->get($dependent['id'])['status']);
     }
 
     public function testRefusedTransitionsLeaveTaskUntouched(): void
@@ -504,6 +581,8 @@ final class PortalTasksActionsTest extends DbTestCase
             ['/tasks/' . $a['id'] . '/required-actions', ['required_id' => (string) $b['id']]],
             ['/tasks/' . $a['id'] . '/required-actions/' . $b['id'] . '/delete', []],
             ['/tasks/' . $a['id'] . '/status', ['status' => 'in_progress']],
+            ['/tasks/' . $a['id'] . '/schedule', ['starts_at' => '2099-01-01T10:00:00Z', 'ends_at' => '2099-01-01T11:00:00Z']],
+            ['/tasks/' . $a['id'] . '/unschedule', []],
         ];
         foreach ($routes as [$path, $form]) {
             self::assertSame(403, $this->post($path, $form, withToken: false)->status, $path);

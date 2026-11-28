@@ -97,7 +97,13 @@
   <tbody>
 <?php foreach ($tasks as $task): ?>
     <tr>
-      <td class="title"><a href="<?= $url('/tasks/' . $task['id']) ?>"><?= $e($task['title']) ?></a></td>
+      <td class="title">
+        <a href="<?= $url('/tasks/' . $task['id']) ?>"><?= $e($task['title']) ?></a>
+<?php if ($task['status'] === 'scheduled'): ?>
+        <br><span class="status status-scheduled">Planifiée</span>
+        <br><span>Du <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_start_at'])) ?> au <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_end_at'])) ?></span>
+<?php endif; ?>
+      </td>
       <td class="col-extra"><?= $e($task['category']) ?></td>
       <td class="col-extra"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></td>
       <td class="col-extra"><?= $e($task['importance']) ?></td>

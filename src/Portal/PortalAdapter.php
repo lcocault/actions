@@ -137,7 +137,7 @@ final class PortalAdapter
         if (str_starts_with($path, '/projects/')) {
             return $this->projectRoute($path, $request);
         }
-        if (preg_match('#^/tasks/([^/]+)(?:/(edit|delete|status|reopen|required-actions)|/required-actions/([^/]+)/delete)?$#', $path, $m) !== 1) {
+        if (preg_match('#^/tasks/([^/]+)(?:/(edit|delete|status|schedule|unschedule|reopen|required-actions)|/required-actions/([^/]+)/delete)?$#', $path, $m) !== 1) {
             return null;
         }
         $id = PathId::parse($m[1]);
@@ -154,6 +154,8 @@ final class PortalAdapter
             '' => ['GET' => fn (): Response => $this->pages->show($id), 'POST' => fn (): Response => $this->pages->update($id, $request)],
             'edit' => ['GET' => fn (): Response => $this->pages->editForm($id)],
             'status' => ['POST' => fn (): Response => $this->pages->changeStatus($id, $request)],
+            'schedule' => ['POST' => fn (): Response => $this->pages->schedule($id, $request)],
+            'unschedule' => ['POST' => fn (): Response => $this->pages->unschedule($id)],
             'reopen' => ['GET' => fn (): Response => $this->pages->reopenConfirm($id)],
             'required-actions' => ['POST' => fn (): Response => $this->pages->addRequiredAction($id, $request)],
             default => ['GET' => fn (): Response => $this->pages->deleteConfirm($id), 'POST' => fn (): Response => $this->pages->delete($id)],

@@ -24,9 +24,11 @@
 <?php if ($transition['reopenPage']): ?>
     <a class="button" href="<?= $url('/tasks/' . $task['id'] . '/reopen') ?>"><?= $e($transition['label']) ?></a>
 <?php else: ?>
-    <form method="post" action="<?= $url('/tasks/' . $task['id'] . '/status') ?>">
+    <form method="post" action="<?= $url('/tasks/' . $task['id'] . ($transition['unschedule'] ? '/unschedule' : '/status')) ?>">
       <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<?php if (!$transition['unschedule']): ?>
       <input type="hidden" name="status" value="<?= $e($transition['target']) ?>">
+<?php endif; ?>
       <button type="submit"><?= $e($transition['label']) ?></button>
     </form>
 <?php endif; ?>
