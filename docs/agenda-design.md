@@ -6,19 +6,19 @@
 
 - `Project` est géré par `ProjectService` et `ProjectRepository`; sa catégorie (`Pro` ou `Perso`) est la source de catégorie des tâches. Une tâche ne porte pas sa propre catégorie.
 - `TaskService` est le cas d’usage commun aux adaptateurs REST, MCP et portail. `TaskRepository` contient le SQL paramétré; les adaptateurs traduisent les entrées/sorties et ne portent pas les règles métier. `Bootstrap` injecte les mêmes services dans les trois interfaces.
-- Le statut actuel est `todo`, `in_progress` ou `done` (`TaskStatus`); `tasks.completed_at` est contraint en base par rapport à `done`. Les plages planifiées et les réunions n’existent pas.
+- Les statuts sont `todo`, `scheduled`, `in_progress` et `done` (`TaskStatus`); `tasks.completed_at` est contraint en base par rapport à `done`. Les plages planifiées sont portées par `tasks` depuis la migration `0008`; les réunions sont représentées par `reserved_slots` depuis la migration `0007`.
 - Le portail rend des pages PHP côté serveur. `PortalAdapter` contrôle `Host`; sur les POST, il contrôle `Origin` quand celui-ci est présent, puis exige `_csrf` en session et le compare avec `hash_equals`. `NativeSession` utilise le cookie `actions_session` (`HttpOnly`, `SameSite=Strict`, `Secure` si HTTPS). Issue #17 : connexion par mot de passe haché, session authentifiée et limitation d’essais.
 - MCP contrôle `Host`, `Origin` si présent, et le jeton Bearer. REST exige également le jeton sauf sur la route de santé et contrôle `Host`; ces contrôles d’hôte/origine restent des protections supplémentaires, pas une authentification.
-- Les migrations existantes vont de `0001` à `0006`. `bin/migrate` applique les fichiers `NNNN_description.sql` dans une transaction chacun, vérifie les checksums dans `schema_migrations`, et n’a pas de migrations « down ». Une migration appliquée n’est jamais réécrite. L’outil refuse les migrations en production sauf autorisation explicite.
+- Les migrations existantes vont de `0001` à `0008`. `bin/migrate` applique les fichiers `NNNN_description.sql` dans une transaction chacun, vérifie les checksums dans `schema_migrations`, et n’a pas de migrations « down ». Une migration appliquée n’est jamais réécrite. L’outil refuse les migrations en production sauf autorisation explicite.
 - Références de vérification : `src/Application/TaskService.php`, `TaskStatus.php`, `TaskRepository.php`, `ProjectService.php`; `src/Bootstrap.php`; `src/Portal/PortalAdapter.php`, `NativeSession.php`; `src/Mcp/McpAdapter.php`; `src/Rest/RestAdapter.php`; `database/migrations/README.md`, `bin/migrate`.
 
 ## Exigences déjà arrêtées pour le chantier
 
-Les éléments suivants sont des décisions fonctionnelles données dans l’issue #16, et non des propositions de cette note :
+Les éléments suivants reprennent les décisions fonctionnelles de l’issue #16, précisées par les décisions validées pour #20, et non des propositions de cette note :
 
 - Une réunion a une catégorie `Pro` ou `Perso`; une tâche hérite de la catégorie de son projet.
-- Le workflow cible est `todo` → `scheduled` → `in_progress` → `done`; `scheduled` → `todo` est permis.
-- Planifier une tâche est refusé si un prérequis n’est pas dans `scheduled`, `in_progress` ou `done`. Si le prérequis est `scheduled`, sa fin doit précéder strictement le début de la tâche. Une modification ultérieure de plage qui casserait cette règle est refusée.
+- Les transitions existantes sont conservées. `todo` → `scheduled` passe uniquement par la planification; depuis `scheduled`, les transitions vers `scheduled` (replanification), `todo`, `in_progress` et `done` sont permises. Un changement générique vers `scheduled` est refusé avec `422`.
+- Planifier une tâche est refusé si un prérequis n’est pas dans `scheduled`, `in_progress` ou `done`. Si le prérequis est `scheduled`, sa fin doit être inférieure ou égale au début de la tâche : les plages adjacentes sont acceptées. Une modification ultérieure de plage qui casserait cette règle est refusée.
 - La planification d’une tâche est refusée si elle chevauche une réunion ou une autre tâche `scheduled`, toutes catégories confondues.
 - L’import d’une réunion est accepté même en conflit avec une tâche `scheduled`; le conflit est signalé, la tâche n’est pas modifiée.
 - La suppression d’une réunion à la source se répercute par une suppression unitaire REST ou MCP demandée par l’automatisation. Il n’y a pas de synchronisation par fenêtre; l’import en lot fait des upserts.
@@ -52,6 +52,10 @@ Ajouter `scheduled_start_at` et `scheduled_end_at` (`timestamptz`, nullables) à
 **Une seule plage par tâche.** Cela correspond au besoin actuel et conserve une relation simple entre une tâche et son statut. Plusieurs plages impliqueraient une table d’occurrences, une sémantique de statut et de dépendances plus complexe, sans besoin exprimé. Si le besoin évolue vers du travail fractionnable, une décision de modèle séparée sera requise plutôt que d’ajouter silencieusement des plages multiples.
 
 Le début et la fin représentent des instants absolus. Les interfaces machine acceptent des dates-heures RFC 3339 avec décalage explicite; une date-heure sans fuseau/décalage est refusée. La base utilise `timestamptz` (instant normalisé par PostgreSQL; ce n’est pas une chaîne UTC conservée telle quelle). Les sorties machine sont sérialisées en UTC avec `Z`; le portail affiche et saisit en `Europe/Paris`. Une heure locale inexistante au passage à l’heure d’été est refusée; une heure locale ambiguë au retour à l’heure d’hiver doit être désambiguïsée par son décalage UTC.
+
+**Contrat validé pour #20, livré localement** : `PUT /api/v1/tasks/{id}/schedule` planifie ou replanifie avec `starts_at` et `ends_at`; `DELETE` sur le même chemin déplanifie. Les dates d’entrée suivent le format ci-dessus. Les tâches exposent `scheduled_start_at` et `scheduled_end_at` en UTC avec `Z` ou `null`, et `schedule_overdue`, booléen calculé à la lecture. Un conflit renvoie `409`, une entrée ou opération invalide `422`; les détails des conflits comprennent `type`, `id`, `title`, `starts_at` et `ends_at`. MCP expose `schedule_task` et `unschedule_task`, avec les mêmes messages et erreurs que REST. Les conflits avec les réunions sont détectés; l’import de réunion reste accepté et signale les tâches en conflit. Selon les retours transmis, les tests PostgreSQL ciblés ont réussi et la relecture n’a relevé aucun défaut significatif; AlwaysData reste non vérifié.
+
+**Existant pour #20, livré localement** : chaque borne RFC 3339 est arrondie à la microseconde la plus proche, une demi-microseconde étant arrondie vers le haut. La durée strictement positive est vérifiée après cet arrondi : deux bornes devenues égales sont refusées. Les années UTC des instants obtenus doivent être comprises entre `0001` et `9999` inclus.
 
 ## Comparaison des plages
 
@@ -97,13 +101,13 @@ La limitation des essais de connexion est persistante et atomique : au plus cinq
 
 ## Découpage validé des migrations
 
-Le dépôt possède actuellement les migrations `0001` à `0006`. Découper les changements pour que chaque migration soit additive, traçable et cohérente avec une tranche.
+Le dépôt possède actuellement les migrations `0001` à `0008`. Chaque migration est additive, traçable et cohérente avec une tranche.
 
 1. **Authentification (issue #17)** : migration `0006_portal_login_attempts`, table dédiée aux tentatives de connexion, sans table d’utilisateurs ni stockage des jetons/mots de passe.
 2. **Créneaux réservés (issue #18)** : créer `reserved_slots`, ses contraintes `CHECK` et sa contrainte unique `(source, external_id)`, ainsi que les index nécessaires aux recherches temporelles.
-3. **Planification des tâches (issue #20)** : ajouter les deux colonnes nullables, élargir le `CHECK` des statuts à `scheduled`, et ajouter les contraintes de cohérence statut/plage et de durée. Les tâches existantes conservent leur état et reçoivent deux valeurs nulles; aucun backfill de rendez-vous n’est inventé.
+3. **Planification des tâches (issue #20)** : migration additive `0008` : ajouter les deux colonnes nullables, élargir le `CHECK` des statuts à `scheduled`, et ajouter les contraintes de cohérence statut/plage et de durée. Les tâches existantes sont préservées, conservent leur état et reçoivent deux valeurs nulles; aucun backfill de rendez-vous n’est inventé.
 
-Ne pas réécrire `0001`–`0006`, ne pas créer de migrations « down ». La mention « migration réversible » dans les issues #18 et #20 est à corriger : elle contredit la politique validée du dépôt. Une correction après application passe par une migration additive ultérieure ou une restauration de sauvegarde, selon décision explicite. Exécuter `php bin/migrate status`, sauvegarder avant toute migration opérationnelle, appliquer avec `php bin/migrate` seulement après autorisation explicite, puis vérifier contraintes, unicité, nombre d’enregistrements et comportement temporel. AlwaysData n’a aucune migration appliquée et aucun déploiement n’est autorisé par cette note.
+Ne pas réécrire les migrations appliquées, ne pas créer de migrations « down ». La mention « migration réversible » dans les issues #18 et #20 est à corriger : elle contredit la politique validée du dépôt. Une correction après application passe par une migration additive ultérieure ou une restauration de sauvegarde, selon décision explicite. Exécuter `php bin/migrate status`, sauvegarder avant toute migration opérationnelle, appliquer avec `php bin/migrate` seulement après autorisation explicite, puis vérifier contraintes, unicité, nombre d’enregistrements et comportement temporel. AlwaysData n’a aucune migration appliquée et aucun déploiement n’est autorisé par cette note.
 
 ## Ordre des issues du chantier
 

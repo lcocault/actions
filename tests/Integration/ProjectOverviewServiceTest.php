@@ -67,7 +67,7 @@ final class ProjectOverviewServiceTest extends DbTestCase
     private function assertInvariants(array $ov): void
     {
         $s = $ov['summary'];
-        self::assertSame($s['total'], $s['todo'] + $s['in_progress'] + $s['done']);
+        self::assertSame($s['total'], $s['todo'] + $s['scheduled'] + $s['in_progress'] + $s['done']);
         $cells = 0;
         foreach ($ov['matrix']['rows'] as $row) {
             self::assertSame(['late', 'week', 'month', 'later'], array_keys($row['cells']));
@@ -89,7 +89,7 @@ final class ProjectOverviewServiceTest extends DbTestCase
     public function testEmptyProjectGivesZerosEverywhere(): void
     {
         $ov = $this->ov('Erendil');
-        self::assertSame(['todo' => 0, 'in_progress' => 0, 'done' => 0, 'total' => 0], $ov['summary']);
+        self::assertSame(['todo' => 0, 'scheduled' => 0, 'in_progress' => 0, 'done' => 0, 'total' => 0], $ov['summary']);
         self::assertSame(self::TODAY, $ov['today']);
         self::assertSame(['late', 'week', 'month', 'later'], $ov['matrix']['columns']);
         self::assertSame(['Critique', 'Majeure', 'Mineure'], array_column($ov['matrix']['rows'], 'importance'));
@@ -119,7 +119,7 @@ final class ProjectOverviewServiceTest extends DbTestCase
 
         $ov = $this->ov();
         $this->assertInvariants($ov);
-        self::assertSame(['todo' => 10, 'in_progress' => 2, 'done' => 2, 'total' => 14], $ov['summary']);
+        self::assertSame(['todo' => 10, 'scheduled' => 0, 'in_progress' => 2, 'done' => 2, 'total' => 14], $ov['summary']);
         self::assertSame(14, $ov['project']['task_count']);
 
         $this->assertCell($ov, 'Critique', 'late', ['c-retard']);
@@ -150,6 +150,20 @@ final class ProjectOverviewServiceTest extends DbTestCase
         $other = $this->ov('Jardin/Maison');
         self::assertSame(1, $other['summary']['total']);
         $this->assertInvariants($other);
+    }
+
+    public function testScheduledTasksCountInProjectAndGlobalOverviews(): void
+    {
+        $task = $this->task('planifiée', 'Critique', '2026-10-19');
+        $other = $this->task('autre projet', 'Majeure', null, 'todo', 'MS-HR');
+        $stmt = $this->pdo->prepare("UPDATE tasks SET status = 'scheduled', scheduled_start_at = '2026-10-20T08:00:00Z', scheduled_end_at = '2026-10-20T09:00:00Z' WHERE id = ?");
+        $stmt->execute([$task['id']]);
+        $stmt->execute([$other['id']]);
+        $ov = $this->ov();
+        self::assertSame(['todo' => 0, 'scheduled' => 1, 'in_progress' => 0, 'done' => 0, 'total' => 1], $ov['summary']);
+        $this->assertCell($ov, 'Critique', 'week', ['planifiée']);
+        $this->assertInvariants($ov);
+        self::assertSame(2, $this->overview->globalOverview()['summary']['scheduled']);
     }
 
     public function testCellEffortSumsKnownEstimates(): void
@@ -246,7 +260,7 @@ final class ProjectOverviewServiceTest extends DbTestCase
 
         $overview = $this->overview->globalOverview();
 
-        self::assertSame(['todo' => 3, 'in_progress' => 0, 'done' => 1, 'total' => 4], $overview['summary']);
+        self::assertSame(['todo' => 3, 'scheduled' => 0, 'in_progress' => 0, 'done' => 1, 'total' => 4], $overview['summary']);
         self::assertSame(['perso', 'pro'], array_column($overview['matrix']['rows'][0]['cells']['week']['tasks'], 'title'));
         self::assertSame(2, $overview['matrix']['rows'][0]['cells']['week']['count']);
         self::assertSame(1, $overview['outside']['done']['count']);

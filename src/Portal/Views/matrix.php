@@ -4,9 +4,9 @@ $scope = $project === null ? 'de tous les projets' : 'du projet';
 ?>
 <section aria-labelledby="h-matrice">
   <h2 id="h-matrice">Matrice d'Eisenhower</h2>
-  <p class="hint">Actions à faire ou en cours ayant une date butée, selon leur importance (lignes) et leur échéance (colonnes). Un nombre ouvre la liste de ces actions.</p>
+  <p class="hint">Actions non terminées ayant une date butée, selon leur importance (lignes) et leur échéance (colonnes). Un nombre ouvre la liste de ces actions.</p>
   <table class="matrix">
-    <caption>Actions <?= $project === null ? 'de tous les projets' : 'du projet' ?> par importance et par urgence, situation au <?= $e(\Actions\Portal\Labels::date($overview['today'])) ?></caption>
+    <caption>Actions <?= $e($scope) ?> par importance et par urgence, situation au <?= $e(\Actions\Portal\Labels::date($overview['today'])) ?></caption>
     <thead>
       <tr>
         <th scope="col">Importance</th>

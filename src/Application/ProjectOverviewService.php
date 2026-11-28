@@ -9,7 +9,7 @@ namespace Actions\Application;
  * d'un projet ou de tous les projets (cellules + hors grille = total, par construction).
  *
  * `overview()` renvoie `ProjectOverview`; `globalOverview()` renvoie les mêmes champs sans `project`.
- * Forme (`ProjectOverview`) : project (Project), today (AAAA-MM-JJ), summary {todo,in_progress,done,total},
+ * Forme (`ProjectOverview`) : project (Project), today (AAAA-MM-JJ), summary {todo,scheduled,in_progress,done,total},
  * matrix {columns, rows[{importance, cells{late,week,month,later}}]}, outside {done:{count}, no_due_date:{count,tasks}}.
  * MatrixCell = {count, estimated_minutes, tasks[{id,title,status,due_date,late,estimated_minutes}]}.
  */
@@ -64,7 +64,7 @@ final class ProjectOverviewService
      */
     private function summarize(array $rows, string $today): array
     {
-        $summary = ['todo' => 0, 'in_progress' => 0, 'done' => 0, 'total' => 0];
+        $summary = ['todo' => 0, 'scheduled' => 0, 'in_progress' => 0, 'done' => 0, 'total' => 0];
         $cells = [];
         foreach (TaskValidator::IMPORTANCES as $importance) {
             foreach (UrgencyClassifier::COLUMNS as $column) {

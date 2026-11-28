@@ -78,7 +78,7 @@ final class TaskValidator
         }
 
         return TaskStatus::tryFrom($value)
-            ?? throw new InvalidTask('status_invalid', 'status', 'L\'état doit être todo, in_progress ou done.');
+            ?? throw new InvalidTask('status_invalid', 'status', 'L\'état doit être todo, scheduled, in_progress ou done.');
     }
 
     /**

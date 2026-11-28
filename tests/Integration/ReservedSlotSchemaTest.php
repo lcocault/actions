@@ -65,7 +65,7 @@ final class ReservedSlotSchemaTest extends DbTestCase
         );
         $this->pdo->exec("INSERT INTO tasks (title, project_id) SELECT 'Existing task', id FROM projects WHERE name = 'Divers Pro'");
 
-        self::assertSame(['0007_reserved_slots'], (new Migrator($this->pdo, self::MIGRATIONS))->migrate());
+        self::assertSame(['0007_reserved_slots', '0008_task_scheduling'], (new Migrator($this->pdo, self::MIGRATIONS))->migrate());
         self::assertSame('Existing task', $this->pdo->query('SELECT title FROM tasks')->fetchColumn());
         self::assertSame('todo', $this->pdo->query('SELECT status FROM tasks')->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query('SELECT count(*) FROM reserved_slots')->fetchColumn());

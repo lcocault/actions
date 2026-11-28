@@ -7,7 +7,7 @@ namespace Actions\Portal;
 /** Libellés et formats d'affichage (présentation uniquement; les valeurs stockées ne changent jamais). */
 final class Labels
 {
-    private const STATUS = ['todo' => 'À faire', 'in_progress' => 'En cours', 'done' => 'Terminée'];
+    private const STATUS = ['todo' => 'À faire', 'scheduled' => 'Planifiée', 'in_progress' => 'En cours', 'done' => 'Terminée'];
     /** Singulier, pluriel (périodicité affichée « Chaque jour » / « Tous les 2 jours »). */
     private const UNIT = [
         'day' => ['jour', 'jours'],
@@ -27,9 +27,9 @@ final class Labels
     public static function transition(string $from, string $to): string
     {
         return match ([$from, $to]) {
-            ['todo', 'in_progress'] => 'Démarrer',
-            ['in_progress', 'done'] => 'Terminer',
-            ['in_progress', 'todo'] => 'Remettre à faire',
+            ['todo', 'in_progress'], ['scheduled', 'in_progress'] => 'Démarrer',
+            ['in_progress', 'done'], ['scheduled', 'done'] => 'Terminer',
+            ['in_progress', 'todo'], ['scheduled', 'todo'] => 'Remettre à faire',
             ['done', 'todo'] => 'Rouvrir',
             default => self::status($to),
         };

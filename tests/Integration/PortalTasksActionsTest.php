@@ -289,7 +289,8 @@ final class PortalTasksActionsTest extends DbTestCase
                 $this->service->changeStatus($t['id'], 'done');
             }
             self::assertSame($expected[$state], $this->stateButtons($t['id']), $state);
-            self::assertCount(count(TaskStatus::from($state)->allowedTargets()), $expected[$state], 'cohérent avec la table du domaine');
+            $targets = array_filter(TaskStatus::from($state)->allowedTargets(), static fn (TaskStatus $target): bool => $target->value !== 'scheduled');
+            self::assertCount(count($targets), $expected[$state], 'cohérent avec les transitions génériques');
         }
     }
 
@@ -315,6 +316,28 @@ final class PortalTasksActionsTest extends DbTestCase
         self::assertStringContainsString('terminée le', $this->get('/tasks/' . $id)->body);
         $this->changeTo($id, 'todo');
         self::assertStringNotContainsString('terminée le', $this->get('/tasks/' . $id)->body);
+    }
+
+    public function testScheduledButtonsAndGenericTransitions(): void
+    {
+        $todo = $this->seed('À faire');
+        self::assertSame(['Démarrer'], $this->stateButtons($todo['id']));
+        self::assertStringNotContainsString('name="status" value="scheduled"', $this->get('/tasks/' . $todo['id'])->body);
+        foreach (['todo' => 'Tâche remise à faire.', 'in_progress' => 'Tâche démarrée.', 'done' => 'Tâche terminée.'] as $target => $flash) {
+            $task = $this->seed('Planifiée ' . $target);
+            $stmt = $this->pdo->prepare("UPDATE tasks SET status = 'scheduled', scheduled_start_at = '2026-10-20T08:00:00Z', scheduled_end_at = '2026-10-20T09:00:00Z' WHERE id = ?");
+            $stmt->execute([$task['id']]);
+            $page = $this->get('/tasks/' . $task['id'])->body;
+            self::assertStringContainsString('status-scheduled">Planifiée</span>', $page);
+            self::assertSame(['Remettre à faire', 'Démarrer', 'Terminer'], $this->stateButtons($task['id']));
+            self::assertStringNotContainsString('name="status" value="scheduled"', $page);
+            $body = $this->followed($this->changeTo($task['id'], $target), $task['id']);
+            self::assertStringContainsString($flash, $body);
+            $updated = $this->service->get($task['id']);
+            self::assertSame($target, $updated['status']);
+            self::assertNull($updated['scheduled_start_at']);
+            self::assertNull($updated['scheduled_end_at']);
+        }
     }
 
     public function testRefusedTransitionsLeaveTaskUntouched(): void

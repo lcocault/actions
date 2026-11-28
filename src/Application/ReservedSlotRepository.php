@@ -46,14 +46,24 @@ final class ReservedSlotRepository extends PdoRepository
 
     /**
      * Point unique pour les conflits de créneaux réservés avec les tâches planifiées.
-     * L'issue #20 ajoutera ici la lecture lorsque le statut et les bornes seront présents.
      *
      * @param array<string,mixed> $slot
      * @return list<array{id:int,title:string,starts_at:string,ends_at:string}>
      */
     public function findScheduledTaskConflicts(array $slot): array
     {
-        return [];
+        $rows = $this->run(
+            "SELECT id, title, to_char(scheduled_start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS starts_at,"
+            . " to_char(scheduled_end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS ends_at"
+            . " FROM tasks WHERE status = 'scheduled' AND scheduled_start_at < CAST(:ends_at AS timestamptz)"
+            . ' AND scheduled_end_at > CAST(:starts_at AS timestamptz) ORDER BY scheduled_start_at, id',
+            ['starts_at' => $slot['starts_at'], 'ends_at' => $slot['ends_at']],
+        )->fetchAll();
+
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'], 'title' => (string) $r['title'],
+            'starts_at' => (string) $r['starts_at'], 'ends_at' => (string) $r['ends_at'],
+        ], $rows);
     }
 
     /** Supprime un créneau par son identité source/identifiant. */

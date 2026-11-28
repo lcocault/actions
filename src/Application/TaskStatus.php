@@ -8,6 +8,7 @@ namespace Actions\Application;
 enum TaskStatus: string
 {
     case Todo = 'todo';
+    case Scheduled = 'scheduled';
     case InProgress = 'in_progress';
     case Done = 'done';
 
@@ -15,7 +16,8 @@ enum TaskStatus: string
     public function allowedTargets(): array
     {
         return match ($this) {
-            self::Todo => [self::InProgress],
+            self::Todo => [self::InProgress, self::Scheduled],
+            self::Scheduled => [self::Scheduled, self::Todo, self::InProgress, self::Done],
             self::InProgress => [self::Done, self::Todo],
             self::Done => [self::Todo],
         };
