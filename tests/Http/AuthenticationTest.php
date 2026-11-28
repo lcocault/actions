@@ -40,6 +40,65 @@ final class AuthenticationTest extends HttpTestCase
         self::assertSame(200, $this->mcp($message)->status);
     }
 
+    public function testImportBearerIsRestrictedToReservedSlotOperations(): void
+    {
+        $importHeaders = ['Authorization' => 'Bearer ' . TestCredentials::importBearerToken()];
+        self::assertSame(503, $this->call(
+            'PUT',
+            '/api/v1/reserved-slots',
+            $importHeaders,
+            json_encode($this->slotInput(), JSON_THROW_ON_ERROR),
+        )->status);
+        self::assertSame(401, $this->call('GET', '/api/v1/tasks', $importHeaders)->status);
+
+        $list = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        $tools = $this->decode($this->mcp($list, $importHeaders))['result']['tools'];
+        self::assertSame(
+            ['upsert_reserved_slot', 'import_reserved_slots', 'delete_reserved_slot', 'list_reserved_slots'],
+            array_column($tools, 'name'),
+        );
+        $taskTool = ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'list_tasks']];
+        self::assertSame(401, $this->mcp($taskTool, $importHeaders)->status);
+        $slotTool = [
+            'jsonrpc' => '2.0',
+            'id' => 3,
+            'method' => 'tools/call',
+            'params' => ['name' => 'list_reserved_slots', 'arguments' => [
+                'starts_at' => '2026-01-01T10:00:00Z',
+                'ends_at' => '2026-01-01T11:00:00Z',
+            ]],
+        ];
+        self::assertSame(200, $this->mcp($slotTool, $importHeaders)->status);
+    }
+
+    public function testReservedSlotRoutesRequireAValidBearer(): void
+    {
+        foreach ([null, 'invalid-import-token'] as $authorization) {
+            $r = $this->call('GET', '/api/v1/reserved-slots', ['Authorization' => $authorization]);
+            self::assertSame(401, $r->status);
+            self::assertSame('unauthorized', $this->decode($r)['error']['code']);
+        }
+        self::assertSame(503, $this->call(
+            'PUT',
+            '/api/v1/reserved-slots',
+            [],
+            json_encode($this->slotInput(), JSON_THROW_ON_ERROR),
+        )->status);
+
+        $tool = ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'list_reserved_slots']];
+        $withoutToken = $this->call(
+            'POST',
+            '/mcp',
+            ['authorization' => null, 'host' => '127.0.0.1:8080', 'content-type' => 'application/json'],
+            json_encode($tool, JSON_THROW_ON_ERROR),
+        );
+        self::assertSame(401, $withoutToken->status);
+        foreach (['invalid-import-token'] as $authorization) {
+            $r = $this->mcp($tool, ['Authorization' => $authorization]);
+            self::assertSame(401, $r->status);
+        }
+    }
+
     public function testPortalRedirectsUnauthenticatedVisitorsAndProtectsLoginWithCsrf(): void
     {
         $session = new ArraySession(false);
@@ -111,9 +170,23 @@ final class AuthenticationTest extends HttpTestCase
             'test_user',
             '',
             authBearerToken: TestCredentials::bearerToken(),
+            importBearerToken: TestCredentials::importBearerToken(),
             portalPasswordHash: TestCredentials::passwordHash(),
             portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
         );
+    }
+
+    /** @return array<string,string> */
+    private function slotInput(): array
+    {
+        return [
+            'source' => 'gmail',
+            'external_id' => 'event-1',
+            'title' => 'Réunion',
+            'starts_at' => '2026-01-01T10:00:00Z',
+            'ends_at' => '2026-01-01T11:00:00Z',
+            'category' => 'Perso',
+        ];
     }
 
     private static function inputName(string $html): string

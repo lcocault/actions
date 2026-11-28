@@ -24,7 +24,7 @@ final class ReservedSlotRepository extends PdoRepository
             . ' VALUES (:source, :external_id, :title, :starts_at, :ends_at, :category)'
             . ' ON CONFLICT (source, external_id) DO UPDATE SET'
             . ' title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,'
-            . ' category = EXCLUDED.category, updated_at = now() RETURNING ' . self::SLOT_COLUMNS,
+            . ' category = EXCLUDED.category, updated_at = now() RETURNING ' . self::SLOT_COLUMNS . ', (xmax = 0) AS was_created',
             $slot,
         );
         $row = $stmt->fetch();
@@ -32,7 +32,28 @@ final class ReservedSlotRepository extends PdoRepository
             throw new \LogicException('Upsert sans ligne résultante.');
         }
 
-        return $this->toSlot($row);
+        return [
+            'slot' => $this->toSlot($row),
+            'result' => in_array($row['was_created'], [true, 't', '1', 1], true) ? 'created' : 'updated',
+        ];
+    }
+
+    /** Sérialise les upserts de réunions avec la planification et le contrôle anti-cycle. */
+    public function lockScheduling(): void
+    {
+        $this->run("SELECT pg_advisory_xact_lock(hashtext('actions.task_dependencies'))");
+    }
+
+    /**
+     * Point unique pour les conflits de créneaux réservés avec les tâches planifiées.
+     * L'issue #20 ajoutera ici la lecture lorsque le statut et les bornes seront présents.
+     *
+     * @param array<string,mixed> $slot
+     * @return list<array{id:int,title:string,starts_at:string,ends_at:string}>
+     */
+    public function findScheduledTaskConflicts(array $slot): array
+    {
+        return [];
     }
 
     /** Supprime un créneau par son identité source/identifiant. */

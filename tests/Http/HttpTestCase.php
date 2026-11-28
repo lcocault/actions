@@ -27,6 +27,7 @@ abstract class HttpTestCase extends TestCase
             $origins,
             appBasePath: $basePath,
             authBearerToken: TestCredentials::bearerToken(),
+            importBearerToken: TestCredentials::importBearerToken(),
             portalPasswordHash: TestCredentials::passwordHash(),
             portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
         );
@@ -50,7 +51,7 @@ abstract class HttpTestCase extends TestCase
         $merged = TestCredentials::authenticatedHeaders(['host' => '127.0.0.1:8080', 'content-type' => 'application/json']);
         foreach ($headers as $name => $value) {
             if ($value === null) {
-                unset($merged[strtolower($name)]);
+                $merged[strtolower($name)] = null;
             } else {
                 $merged[strtolower($name)] = $value;
             }

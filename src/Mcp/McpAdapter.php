@@ -8,6 +8,7 @@ use Actions\Application\DatabaseUnavailable;
 use Actions\Application\Diagnostic;
 use Actions\Application\DomainError;
 use Actions\Application\ProjectService;
+use Actions\Application\ReservedSlotService;
 use Actions\Application\TaskService;
 use Actions\Http\DomainStatus;
 use Actions\Http\BearerAuthentication;
@@ -25,6 +26,7 @@ final class McpAdapter
     private const MAX_BODY = 1_048_576;
 
     private readonly TaskTools $tools;
+    private readonly ?ReservedSlotTools $reservedSlotTools;
 
     /**
      * @param list<string> $allowedOrigins
@@ -37,8 +39,11 @@ final class McpAdapter
         private readonly array $allowedOrigins = [],
         private readonly array $allowedHosts = [],
         private readonly string $bearerToken = '',
+        private readonly string $importBearerToken = '',
+        ?ReservedSlotService $reservedSlots = null,
     ) {
         $this->tools = new TaskTools($tasks, $projects);
+        $this->reservedSlotTools = $reservedSlots === null ? null : new ReservedSlotTools($reservedSlots);
     }
 
     public function handle(Request $request): Response
@@ -58,7 +63,10 @@ final class McpAdapter
         if ($request->method !== 'POST') {
             return new Response(405, ['Allow' => 'POST', 'Content-Type' => 'text/plain; charset=utf-8'], 'Méthode non autorisée.');
         }
-        if (!BearerAuthentication::matches($request->header('authorization'), $this->bearerToken)) {
+        $authorization = $request->header('authorization');
+        $userAuthorized = BearerAuthentication::matches($authorization, $this->bearerToken);
+        $importOnly = !$userAuthorized && BearerAuthentication::matches($authorization, $this->importBearerToken);
+        if (!$userAuthorized && !$importOnly) {
             return BearerAuthentication::unauthorized();
         }
         if (!HostGuard::allows($request->header('Host'), $this->allowedHosts)) {
@@ -103,15 +111,14 @@ final class McpAdapter
         if ($isNotification) {
             return new Response(202);
         }
+        if ($importOnly && !$this->importTokenMayCall($message->method, $message->params ?? null)) {
+            return BearerAuthentication::unauthorized();
+        }
         $params = $message->params ?? new \stdClass();
 
         return match ($message->method) {
             'initialize' => $this->initialize($id, $params),
-            'tools/list' => $this->result($id, ['tools' => [[
-                'name' => 'ping',
-                'description' => 'Diagnostic : renvoie un résultat fixe.',
-                'inputSchema' => ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false],
-            ], ...$this->tools->definitions()]]),
+            'tools/list' => $this->result($id, ['tools' => $this->toolDefinitions($importOnly)]),
             'tools/call' => $this->callTool($id, $params),
             default => $this->rpcError($id, -32601, 'Méthode inconnue.'),
         };
@@ -135,7 +142,7 @@ final class McpAdapter
     private function callTool(int|string $id, \stdClass $params): Response
     {
         $name = $params->name ?? null;
-        if (!is_string($name) || ($name !== 'ping' && !$this->tools->has($name))) {
+        if (!is_string($name) || ($name !== 'ping' && !$this->tools->has($name) && !($this->reservedSlotTools?->has($name) ?? false))) {
             return $this->rpcError($id, -32602, 'Outil inconnu.');
         }
         $arguments = property_exists($params, 'arguments') ? $params->arguments : new \stdClass();
@@ -151,7 +158,15 @@ final class McpAdapter
         }
         $args = JsonObject::toArray($arguments);
         try {
-            return $this->toolResult($id, $this->tools->call($name, is_array($args) ? $args : []), false);
+            $args = is_array($args) ? $args : [];
+            if ($name === 'import_reserved_slots' && property_exists($arguments, 'items') && !is_array($arguments->items)) {
+                $args['items'] = $arguments->items;
+            }
+            $value = $this->reservedSlotTools?->has($name)
+                ? $this->reservedSlotTools->call($name, $args)
+                : $this->tools->call($name, $args);
+
+            return $this->toolResult($id, $value, false);
         } catch (DomainError $e) {
             if ($e instanceof InvalidToolCall || DomainStatus::of($e) !== null) {
                 return $this->toolResult($id, ErrorBody::fromDomain($e), true);
@@ -164,6 +179,32 @@ final class McpAdapter
 
             return $this->toolResult($id, ErrorBody::of('service_unavailable', 'Service indisponible.'), true);
         }
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function toolDefinitions(bool $importOnly): array
+    {
+        if ($importOnly) {
+            return $this->reservedSlotTools?->definitions() ?? [];
+        }
+
+        return [[
+            'name' => 'ping',
+            'description' => 'Diagnostic : renvoie un résultat fixe.',
+            'inputSchema' => ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false],
+        ], ...$this->tools->definitions(), ...($this->reservedSlotTools?->definitions() ?? [])];
+    }
+
+    private function importTokenMayCall(string $method, mixed $params): bool
+    {
+        if (in_array($method, ['initialize', 'tools/list'], true)) {
+            return true;
+        }
+        if ($method !== 'tools/call' || !$params instanceof \stdClass || !is_string($params->name ?? null)) {
+            return false;
+        }
+
+        return $this->reservedSlotTools?->has($params->name) ?? false;
     }
 
     /** Le texte est le JSON compact de la valeur, avec les mêmes options que `Response::json` (comme REST). */
