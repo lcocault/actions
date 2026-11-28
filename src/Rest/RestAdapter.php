@@ -118,6 +118,19 @@ final class RestAdapter
             };
         }
 
+        if (preg_match('#^/api/v1/tasks/([^/]+)/schedule$#', $path, $m) === 1) {
+            $id = PathId::parse($m[1]);
+            if ($id === null) {
+                return self::notFound();
+            }
+
+            return match ($method) {
+                'PUT' => $this->tasks->schedule($id, $request),
+                'DELETE' => $this->tasks->unschedule($id),
+                default => self::methodNotAllowed('PUT, DELETE'),
+            };
+        }
+
         if (preg_match('#^/api/v1/tasks/([^/]+)$#', $path, $m) === 1) {
             $id = PathId::parse($m[1]);
             if ($id === null) {

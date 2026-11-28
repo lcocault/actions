@@ -75,13 +75,13 @@ final class ReservedSlotTools
         return [
             self::tool(
                 'upsert_reserved_slot',
-                'Crée ou met à jour une réunion importée en l’identifiant par (source, external_id). Le titre est conservé exactement; la fin doit être après le début; gmail exige Perso et outlook exige Pro. Renvoie result (created ou updated), slot et conflicts. Les conflits avec les tâches scheduled sont toujours une liste vide jusqu’à la livraison de l’issue #20.',
+                'Crée ou met à jour une réunion importée en l’identifiant par (source, external_id). Le titre est conservé exactement; la fin doit être après le début; gmail exige Perso et outlook exige Pro. Renvoie result (created ou updated), slot et conflicts : les tâches planifiées qui chevauchent la réunion, sans les modifier.',
                 $slot,
                 array_keys($slot),
             ),
             self::tool(
                 'import_reserved_slots',
-                'Importe plusieurs réunions par upsert, indépendamment : chaque entrée renvoie son index et created, updated ou rejected avec un motif. Les entrées valides sont conservées même si d’autres sont rejetées. Limite : 100 réunions par appel; au-delà, tout l’appel est refusé avec batch_too_large. Chaque succès renvoie conflicts, actuellement vide jusqu’à l’issue #20.',
+                'Importe plusieurs réunions par upsert, indépendamment : chaque entrée renvoie son index et created, updated ou rejected avec un motif. Les entrées valides sont conservées même si d’autres sont rejetées. Limite : 100 réunions par appel; au-delà, tout l’appel est refusé avec batch_too_large. Chaque succès renvoie conflicts : les tâches planifiées qui chevauchent la réunion, sans les modifier.',
                 ['items' => [
                     'type' => 'array',
                     'maxItems' => ReservedSlotService::MAX_BATCH_SIZE,

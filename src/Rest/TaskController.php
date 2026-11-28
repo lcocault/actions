@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Actions\Rest;
 
+use Actions\Application\InvalidTask;
 use Actions\Application\TaskService;
 use Actions\Http\Request;
 use Actions\Http\Response;
@@ -61,6 +62,26 @@ final class TaskController
         $this->tasks->delete($id);
 
         return new Response(204);
+    }
+
+    public function schedule(int $id, Request $request): Response
+    {
+        $data = JsonBody::object($request);
+        if ($data === null) {
+            return JsonBody::invalid();
+        }
+        foreach (array_keys($data) as $key) {
+            if (!in_array($key, ['starts_at', 'ends_at'], true)) {
+                throw new InvalidTask('field_unknown', (string) $key, 'Champ inconnu.');
+            }
+        }
+
+        return Response::json(200, $this->tasks->schedule($id, $data['starts_at'] ?? null, $data['ends_at'] ?? null));
+    }
+
+    public function unschedule(int $id): Response
+    {
+        return Response::json(200, $this->tasks->unschedule($id));
     }
 
     public function addRequiredAction(int $id, int $requiredId): Response

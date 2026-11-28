@@ -23,6 +23,8 @@ final class DomainStatus
         'status_transition_invalid' => 409,
         'required_actions_not_done' => 409,
         'next_due_date_out_of_range' => 409,
+        'schedule_conflict' => 409,
+        'schedule_dependency_conflict' => 409,
         'project_not_found' => 404,
         'project_name_taken' => 409,
         'project_in_use' => 409,

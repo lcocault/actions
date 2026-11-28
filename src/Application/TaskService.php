@@ -97,8 +97,12 @@ final class TaskService
     public function changeStatus(int $id, mixed $status): array
     {
         return $this->repository->transaction(function () use ($id, $status): array {
+            $this->repository->lockScheduling();
             $current = $this->repository->find($id, true) ?? throw new TaskNotFound($id);
             $target = $this->validator->validateStatus($status);
+            if ($target === TaskStatus::Scheduled) {
+                throw new InvalidTask('schedule_required', 'status', 'Utilisez la planification pour définir cet état.');
+            }
             $from = TaskStatus::from($current['status']);
             if (!$from->canTransitionTo($target)) {
                 throw new InvalidStatusTransition($id, $from, $target);
@@ -125,6 +129,7 @@ final class TaskService
                 }
             }
             $this->repository->setStatus($id, $target);
+            $this->assertScheduleDependencies($id, true);
             $occurrence = null;
             if ($nextDueDate !== null) {
                 // Valeurs d'une ligne déjà valide : pas de revalidation. Aucun lien copié, état `todo` par défaut.
@@ -134,6 +139,54 @@ final class TaskService
 
             return ['task' => $this->mustFind($id), 'next_occurrence' => $occurrence];
         });
+    }
+
+    /** @return array<string,mixed> */
+    public function schedule(int $id, mixed $startsAt, mixed $endsAt): array
+    {
+        return $this->repository->transaction(function () use ($id, $startsAt, $endsAt): array {
+            $this->repository->lockScheduling();
+            $current = $this->repository->find($id, true) ?? throw new TaskNotFound($id);
+            $from = TaskStatus::from($current['status']);
+            if (!$from->canTransitionTo(TaskStatus::Scheduled)) {
+                throw new InvalidStatusTransition($id, $from, TaskStatus::Scheduled);
+            }
+            $period = (new ScheduleValidator())->period($startsAt, $endsAt);
+            $conflicts = $this->repository->scheduleConflicts($id, $period['starts_at'], $period['ends_at']);
+            if ($conflicts !== []) {
+                throw new ScheduleConflict($conflicts);
+            }
+            $this->repository->setSchedule($id, $period['starts_at'], $period['ends_at']);
+            $this->assertScheduleDependencies($id, false);
+            $this->assertScheduleDependencies($id, true);
+
+            return $this->mustFind($id);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function unschedule(int $id): array
+    {
+        return $this->repository->transaction(function () use ($id): array {
+            $this->repository->lockScheduling();
+            $current = $this->repository->find($id, true) ?? throw new TaskNotFound($id);
+            $from = TaskStatus::from($current['status']);
+            if ($from !== TaskStatus::Scheduled) {
+                throw new InvalidStatusTransition($id, $from, TaskStatus::Todo);
+            }
+            $this->repository->setStatus($id, TaskStatus::Todo);
+            $this->assertScheduleDependencies($id, true);
+
+            return $this->mustFind($id);
+        });
+    }
+
+    private function assertScheduleDependencies(int $id, bool $asRequired): void
+    {
+        $invalid = $this->repository->invalidScheduleDependencies($id, $asRequired);
+        if ($invalid !== []) {
+            throw new ScheduleDependencyConflict($id, $invalid);
+        }
     }
 
     /**
@@ -182,6 +235,7 @@ final class TaskService
     public function addRequiredAction(int $taskId, int $requiredTaskId): array
     {
         return $this->repository->transaction(function () use ($taskId, $requiredTaskId): array {
+            $this->repository->lockScheduling();
             if (!$this->repository->exists($taskId)) {
                 throw new TaskNotFound($taskId);
             }
@@ -190,6 +244,7 @@ final class TaskService
             }
             // L'auto-dépendance (tâche connue) est refusée par le CHECK, puis traduite par le dépôt.
             if ($this->repository->addLink($taskId, $requiredTaskId)) {
+                $this->assertScheduleDependencies($taskId, false);
                 $this->repository->touch($taskId);
             }
 
@@ -206,6 +261,7 @@ final class TaskService
     public function removeRequiredAction(int $taskId, int $requiredTaskId): array
     {
         return $this->repository->transaction(function () use ($taskId, $requiredTaskId): array {
+            $this->repository->lockScheduling();
             if (!$this->repository->exists($taskId)) {
                 throw new TaskNotFound($taskId);
             }

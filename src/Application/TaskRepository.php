@@ -13,6 +13,9 @@ final class TaskRepository extends PdoRepository
     /** La catégorie et le nom du projet viennent de la jointure `projects p` (la catégorie n'est plus stockée sur la tâche). */
     private const TASK_COLUMNS = "t.id, t.title, p.category AS category, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,"
         . ' t.recurrence_interval, t.recurrence_unit, t.estimated_minutes, t.description, p.name AS project, t.conclusions, t.importance, t.status,'
+        . " to_char(t.scheduled_start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS scheduled_start_at,"
+        . " to_char(t.scheduled_end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS scheduled_end_at,"
+        . " (t.status = 'scheduled' AND t.scheduled_end_at <= now()) AS schedule_overdue,"
         . " to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,"
         . " to_char(t.completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS completed_at,"
         . " to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at";
@@ -209,9 +212,74 @@ final class TaskRepository extends PdoRepository
     {
         $completed = $status === TaskStatus::Done ? 'now()' : 'NULL'; // constantes, jamais de l'entrée
         $this->run(
-            'UPDATE tasks SET status = :status, completed_at = ' . $completed . ', updated_at = now() WHERE id = :id',
+            'UPDATE tasks SET status = :status, completed_at = ' . $completed
+            . ', scheduled_start_at = NULL, scheduled_end_at = NULL, updated_at = now() WHERE id = :id',
             ['status' => $status->value, 'id' => $id],
         );
+    }
+
+    public function lockScheduling(): void
+    {
+        $this->run("SELECT pg_advisory_xact_lock(hashtext('actions.task_dependencies'))");
+    }
+
+    public function setSchedule(int $id, string $start, string $end): void
+    {
+        $this->run(
+            "UPDATE tasks SET status = 'scheduled', scheduled_start_at = :start_at, scheduled_end_at = :end_at,"
+            . ' completed_at = NULL, updated_at = now() WHERE id = :id',
+            ['id' => $id, 'start_at' => $start, 'end_at' => $end],
+        );
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function scheduleConflicts(int $id, string $start, string $end): array
+    {
+        $rows = $this->run(
+            "SELECT 'task' AS type, id, title, scheduled_start_at AS starts_at, scheduled_end_at AS ends_at"
+            . " FROM tasks WHERE status = 'scheduled' AND id <> :id"
+            . ' AND scheduled_start_at < CAST(:task_end AS timestamptz) AND scheduled_end_at > CAST(:task_start AS timestamptz)'
+            . " UNION ALL SELECT 'reserved_slot' AS type, id, title, starts_at, ends_at FROM reserved_slots"
+            . ' WHERE starts_at < CAST(:slot_end AS timestamptz) AND ends_at > CAST(:slot_start AS timestamptz)',
+            ['id' => $id, 'task_end' => $end, 'task_start' => $start, 'slot_end' => $end, 'slot_start' => $start],
+        )->fetchAll();
+        $conflicts = array_map(static function (array $row): array {
+            $utc = new \DateTimeZone('UTC');
+            return [
+                'type' => (string) $row['type'], 'id' => (int) $row['id'], 'title' => (string) $row['title'],
+                'starts_at' => (new \DateTimeImmutable($row['starts_at']))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
+                'ends_at' => (new \DateTimeImmutable($row['ends_at']))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
+            ];
+        }, $rows);
+        usort($conflicts, static fn (array $a, array $b): int => [$a['starts_at'], $a['type'], $a['id']] <=> [$b['starts_at'], $b['type'], $b['id']]);
+
+        return $conflicts;
+    }
+
+    /**
+     * L'état courant est contrôlé après mutation sous le verrou transactionnel : toute erreur annule la mutation.
+     * @return list<array<string,mixed>>
+     */
+    public function invalidScheduleDependencies(int $id, bool $asRequired): array
+    {
+        $other = $asRequired ? 'dependent' : 'required';
+        $rows = $this->run(
+            "SELECT $other.id, $other.title, $other.status,"
+            . " to_char($other.scheduled_start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS starts_at,"
+            . " to_char($other.scheduled_end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS ends_at"
+            . ' FROM task_dependencies d JOIN tasks dependent ON dependent.id = d.task_id'
+            . ' JOIN tasks required ON required.id = d.required_task_id'
+            . ($asRequired ? ' WHERE required.id = :id' : ' WHERE dependent.id = :id')
+            . " AND dependent.status = 'scheduled' AND (required.status = 'todo'"
+            . " OR (required.status = 'scheduled' AND required.scheduled_end_at > dependent.scheduled_start_at))"
+            . " ORDER BY $other.id",
+            ['id' => $id],
+        )->fetchAll();
+
+        return array_map(static fn (array $row): array => [
+            'type' => 'task', 'id' => (int) $row['id'], 'title' => (string) $row['title'], 'status' => (string) $row['status'],
+            'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'],
+        ], $rows);
     }
 
     /**
@@ -346,6 +414,9 @@ final class TaskRepository extends PdoRepository
             'importance' => (string) $r['importance'],
             'required_actions' => $required,
             'status' => (string) $r['status'],
+            'scheduled_start_at' => $r['scheduled_start_at'] === null ? null : (string) $r['scheduled_start_at'],
+            'scheduled_end_at' => $r['scheduled_end_at'] === null ? null : (string) $r['scheduled_end_at'],
+            'schedule_overdue' => in_array($r['schedule_overdue'], [true, 't', '1', 1], true),
             'completed_at' => $r['completed_at'] === null ? null : (string) $r['completed_at'],
             'created_at' => (string) $r['created_at'],
             'updated_at' => (string) $r['updated_at'],

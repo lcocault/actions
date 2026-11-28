@@ -62,6 +62,8 @@ final class McpToolsTest extends HttpTestCase
             'add_required_action' => ['id', 'required_task_id'],
             'remove_required_action' => ['id', 'required_task_id'],
             'change_task_status' => ['id', 'status'],
+            'schedule_task' => ['id', 'starts_at', 'ends_at'],
+            'unschedule_task' => ['id'],
             'upsert_reserved_slot' => ['source', 'external_id', 'title', 'starts_at', 'ends_at', 'category'],
             'import_reserved_slots' => ['items'],
             'delete_reserved_slot' => ['source', 'external_id'],
@@ -76,7 +78,7 @@ final class McpToolsTest extends HttpTestCase
                 self::assertArrayHasKey($field, $schema['properties'], "$name.$field");
             }
         }
-        foreach (['get_task', 'update_task', 'delete_task', 'add_required_action', 'remove_required_action', 'change_task_status'] as $name) {
+        foreach (['get_task', 'update_task', 'delete_task', 'add_required_action', 'remove_required_action', 'change_task_status', 'schedule_task', 'unschedule_task'] as $name) {
             self::assertSame(['type' => 'integer', 'minimum' => 1], array_intersect_key($tools[$name]['inputSchema']['properties']['id'], ['type' => 1, 'minimum' => 1]), $name);
         }
         self::assertSame(['type' => 'boolean', 'const' => true], array_intersect_key($tools['delete_task']['inputSchema']['properties']['confirm'], ['type' => 1, 'const' => 1]));

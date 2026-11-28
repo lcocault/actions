@@ -27,6 +27,7 @@ final class TaskTools
     private const NAMES = [
         'create_task', 'get_task', 'list_tasks', 'update_task', 'delete_task',
         'add_required_action', 'remove_required_action', 'change_task_status', 'list_projects',
+        'schedule_task', 'unschedule_task',
     ];
 
     /**
@@ -77,6 +78,15 @@ final class TaskTools
                 $result = $this->tasks->changeStatus($id, $arguments['status'] ?? null);
 
                 return $result['task'] + ['next_occurrence' => $result['next_occurrence']];
+            case 'schedule_task':
+                ToolArguments::rejectUnknownKeys($arguments, ['id', 'starts_at', 'ends_at']);
+                $id = ToolArguments::id($arguments, 'id');
+
+                return $this->tasks->schedule($id, $arguments['starts_at'] ?? null, $arguments['ends_at'] ?? null);
+            case 'unschedule_task':
+                ToolArguments::rejectUnknownKeys($arguments, ['id']);
+
+                return $this->tasks->unschedule(ToolArguments::id($arguments, 'id'));
         }
         throw new \LogicException('Outil inconnu : ' . $name);
     }
@@ -164,10 +174,21 @@ final class TaskTools
             self::tool('remove_required_action', 'Retire une action requise. Sans effet si le lien n\'existe pas.', $requiredLink, ['id', 'required_task_id'], ['idempotentHint' => true]),
             self::tool(
                 'change_task_status',
-                'Change l\'état d\'une tâche (todo, in_progress, done). Terminer une tâche périodique crée l\'occurrence suivante, renvoyée dans next_occurrence. Les actions requises doivent être terminées avant.',
+                'Change l\'état d\'une tâche (todo, in_progress, done). Pour planifier, utiliser schedule_task. Terminer une tâche périodique crée l\'occurrence suivante, renvoyée dans next_occurrence. Les actions requises doivent être terminées avant.',
                 ['id' => $id, 'status' => $status + ['description' => 'Nouvel état.']],
                 ['id', 'status'],
             ),
+            self::tool(
+                'schedule_task',
+                'Planifie ou replanifie une tâche sur un intervalle semi-ouvert. Les dates RFC 3339 doivent comporter un décalage explicite; les conflits et dépendances incompatibles sont refusés.',
+                [
+                    'id' => $id,
+                    'starts_at' => ['type' => 'string', 'format' => 'date-time', 'description' => 'Début RFC 3339 avec décalage explicite.'],
+                    'ends_at' => ['type' => 'string', 'format' => 'date-time', 'description' => 'Fin RFC 3339 avec décalage explicite, strictement après le début.'],
+                ],
+                ['id', 'starts_at', 'ends_at'],
+            ),
+            self::tool('unschedule_task', 'Déplanifie une tâche et la remet à faire si les dépendances le permettent.', ['id' => $id], ['id']),
             self::tool('list_projects', 'Liste les projets (nom, catégorie Pro/Perso, nombre de tâches), triés par nom.', [], [], ['readOnlyHint' => true]),
         ];
     }

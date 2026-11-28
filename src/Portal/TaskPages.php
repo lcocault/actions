@@ -124,6 +124,9 @@ final class TaskPages
         }
         $transitions = [];
         foreach (TaskStatus::from($task['status'])->allowedTargets() as $target) {
+            if ($target->value === 'scheduled') {
+                continue; // La planification utilise une interface dédiée, absente du portail.
+            }
             $transitions[] = [
                 'target' => $target->value,
                 'label' => Labels::transition($task['status'], $target->value),
@@ -191,8 +194,8 @@ final class TaskPages
             return $this->detail($task, DomainStatus::of($e) ?? 500, ['message' => Messages::for($e), 'items' => $items]);
         }
         $flash = ['type' => 'success', 'text' => match ([$task['status'], $result['task']['status']]) {
-            ['todo', 'in_progress'] => 'Tâche démarrée.',
-            ['in_progress', 'done'] => 'Tâche terminée.',
+            ['todo', 'in_progress'], ['scheduled', 'in_progress'] => 'Tâche démarrée.',
+            ['in_progress', 'done'], ['scheduled', 'done'] => 'Tâche terminée.',
             ['done', 'todo'] => 'Tâche rouverte.',
             default => 'Tâche remise à faire.',
         }];

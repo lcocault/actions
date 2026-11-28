@@ -371,7 +371,7 @@ final class PortalProjectsTest extends DbTestCase
         self::assertStringContainsString('href="/tasks?project=Erendil"', $r->body);
         self::assertStringContainsString('Situation au', $r->body);
         self::assertStringContainsString('18/10/2026', $r->body);
-        foreach (['À faire', 'En cours', 'Terminée', 'Total'] as $label) {
+        foreach (['À faire', 'Planifiée', 'En cours', 'Terminée', 'Total'] as $label) {
             self::assertMatchesRegularExpression('#<th scope="row">' . $label . '</th><td>0</td>#', $r->body, $label);
         }
     }
@@ -397,6 +397,21 @@ final class PortalProjectsTest extends DbTestCase
         $this->tasks->changeStatus($a['id'], 'in_progress');
         self::assertMatchesRegularExpression('#<th scope="row">À faire</th><td>0</td>#', $this->get('/projects/' . $id)->body);
         self::assertMatchesRegularExpression('#<th scope="row">En cours</th><td>2</td>#', $this->get('/projects/' . $id)->body);
+    }
+
+    public function testSummaryShowsScheduledTasksForTheProject(): void
+    {
+        $scheduled = $this->seed('Planifiée');
+        $this->seed('À faire');
+        $other = $this->seed('Autre projet', 'MS-HR');
+        $stmt = $this->pdo->prepare("UPDATE tasks SET status = 'scheduled', scheduled_start_at = '2026-10-20T08:00:00Z', scheduled_end_at = '2026-10-20T09:00:00Z' WHERE id = ?");
+        $stmt->execute([$scheduled['id']]);
+        $stmt->execute([$other['id']]);
+        $response = $this->get('/projects/' . $this->id('OPF'));
+        $this->assertHtml($response, 200);
+        foreach (['À faire' => 1, 'Planifiée' => 1, 'En cours' => 0, 'Terminée' => 0, 'Total' => 2] as $label => $count) {
+            self::assertStringContainsString('<th scope="row">' . $label . '</th><td>' . $count . '</td>', $response->body);
+        }
     }
 
     // ----- Vue projet : matrice -----

@@ -12,8 +12,13 @@ final class LabelsTest extends TestCase
     public function testStatuses(): void
     {
         self::assertSame('À faire', Labels::status('todo'));
+        self::assertSame('Planifiée', Labels::status('scheduled'));
         self::assertSame('En cours', Labels::status('in_progress'));
         self::assertSame('Terminée', Labels::status('done'));
+        self::assertSame('Planifiée', Labels::statuses()['scheduled']);
+        self::assertSame('Remettre à faire', Labels::transition('scheduled', 'todo'));
+        self::assertSame('Démarrer', Labels::transition('scheduled', 'in_progress'));
+        self::assertSame('Terminer', Labels::transition('scheduled', 'done'));
     }
 
     public function testRecurrence(): void
