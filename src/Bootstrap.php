@@ -8,6 +8,8 @@ use Actions\Application\Diagnostic;
 use Actions\Application\ProjectOverviewService;
 use Actions\Application\ProjectRepository;
 use Actions\Application\ProjectService;
+use Actions\Application\ReservedSlotRepository;
+use Actions\Application\ReservedSlotService;
 use Actions\Application\TaskRepository;
 use Actions\Application\TaskService;
 use Actions\Http\Kernel;
@@ -51,6 +53,12 @@ final class Bootstrap
     public static function projectService(Config $config): ProjectService
     {
         return new ProjectService(new ProjectRepository(self::connection($config)));
+    }
+
+    /** Cas d'usage des créneaux réservés, prêt à être partagé par les futurs adaptateurs. */
+    public static function reservedSlotService(Config $config): ReservedSlotService
+    {
+        return new ReservedSlotService(new ReservedSlotRepository(self::connection($config)));
     }
 
     /** Vues matricielles (projet et globale). $today : jour de référence AAAA-MM-JJ, injectable (défaut : jour courant en Europe/Paris). */

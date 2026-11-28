@@ -39,7 +39,7 @@ abstract class DbTestCase extends TestCase
     /** Supprime tout le schéma métier et le suivi des migrations (base de test seulement). */
     protected function dropSchema(): void
     {
-        $this->pdo->exec('DROP TABLE IF EXISTS portal_login_attempts, task_dependencies, tasks, projects, schema_migrations CASCADE');
+        $this->pdo->exec('DROP TABLE IF EXISTS reserved_slots, portal_login_attempts, task_dependencies, tasks, projects, schema_migrations CASCADE');
         $this->pdo->exec('DROP FUNCTION IF EXISTS task_dependencies_check_cycle()');
     }
 
