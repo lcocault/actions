@@ -62,6 +62,10 @@ final class McpToolsTest extends HttpTestCase
             'add_required_action' => ['id', 'required_task_id'],
             'remove_required_action' => ['id', 'required_task_id'],
             'change_task_status' => ['id', 'status'],
+            'upsert_reserved_slot' => ['source', 'external_id', 'title', 'starts_at', 'ends_at', 'category'],
+            'import_reserved_slots' => ['items'],
+            'delete_reserved_slot' => ['source', 'external_id'],
+            'list_reserved_slots' => ['starts_at', 'ends_at'],
         ];
         $tools = $this->tools();
         foreach ($expected as $name => $required) {
@@ -76,6 +80,12 @@ final class McpToolsTest extends HttpTestCase
             self::assertSame(['type' => 'integer', 'minimum' => 1], array_intersect_key($tools[$name]['inputSchema']['properties']['id'], ['type' => 1, 'minimum' => 1]), $name);
         }
         self::assertSame(['type' => 'boolean', 'const' => true], array_intersect_key($tools['delete_task']['inputSchema']['properties']['confirm'], ['type' => 1, 'const' => 1]));
+        self::assertSame(100, $tools['import_reserved_slots']['inputSchema']['properties']['items']['maxItems']);
+        self::assertStringContainsString('100', $tools['import_reserved_slots']['description']);
+        self::assertSame(
+            ['source', 'external_id', 'title', 'starts_at', 'ends_at', 'category'],
+            $tools['import_reserved_slots']['inputSchema']['properties']['items']['items']['required'],
+        );
     }
 
     public function testSchemaEnumerationsAreTheDomainOnes(): void
@@ -137,6 +147,8 @@ final class McpToolsTest extends HttpTestCase
         self::assertSame(['destructiveHint' => true], $tools['delete_task']['annotations']);
         self::assertSame(['idempotentHint' => true], $tools['add_required_action']['annotations']);
         self::assertSame(['idempotentHint' => true], $tools['remove_required_action']['annotations']);
+        self::assertSame(['readOnlyHint' => true], $tools['list_reserved_slots']['annotations']);
+        self::assertSame(['destructiveHint' => true], $tools['delete_reserved_slot']['annotations']);
         self::assertArrayNotHasKey('annotations', $tools['create_task']);
         self::assertStringContainsString('accord', $tools['delete_task']['description']);
     }

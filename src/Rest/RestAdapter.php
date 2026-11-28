@@ -24,13 +24,18 @@ final class RestAdapter
         private readonly ProjectController $projects,
         private readonly string $bearerToken = '',
         private readonly array $allowedHosts = [],
+        private readonly string $importBearerToken = '',
+        private readonly ?ReservedSlotController $reservedSlots = null,
     ) {
     }
 
     public function handle(Request $request): Response
     {
-        if ($request->path !== '/api/v1/health'
-            && !BearerAuthentication::matches($request->header('authorization'), $this->bearerToken)) {
+        $authorization = $request->header('authorization');
+        $userAuthorized = BearerAuthentication::matches($authorization, $this->bearerToken);
+        $importAuthorized = BearerAuthentication::matches($authorization, $this->importBearerToken)
+            && self::isReservedSlotOperation($request->method, $request->path);
+        if ($request->path !== '/api/v1/health' && !$userAuthorized && !$importAuthorized) {
             return BearerAuthentication::unauthorized();
         }
         if (!HostGuard::allows($request->header('host'), $this->allowedHosts)) {
@@ -71,6 +76,38 @@ final class RestAdapter
             }
 
             return Response::json(200, $this->diagnostic->health());
+        }
+
+        if ($path === '/api/v1/reserved-slots') {
+            if ($this->reservedSlots === null) {
+                throw new \LogicException('Contrôleur des créneaux réservés absent.');
+            }
+
+            return match ($method) {
+                'GET' => $this->reservedSlots->list($request),
+                'PUT' => $this->reservedSlots->upsert($request),
+                default => self::methodNotAllowed('GET, PUT'),
+            };
+        }
+
+        if ($path === '/api/v1/reserved-slots/import') {
+            if ($this->reservedSlots === null) {
+                throw new \LogicException('Contrôleur des créneaux réservés absent.');
+            }
+
+            return $method === 'POST'
+                ? $this->reservedSlots->import($request)
+                : self::methodNotAllowed('POST');
+        }
+
+        if (preg_match('#^/api/v1/reserved-slots/([^/]+)/([^/]+)$#', $path, $m) === 1) {
+            if ($this->reservedSlots === null) {
+                throw new \LogicException('Contrôleur des créneaux réservés absent.');
+            }
+
+            return $method === 'DELETE'
+                ? $this->reservedSlots->delete(rawurldecode($m[1]), rawurldecode($m[2]))
+                : self::methodNotAllowed('DELETE');
         }
 
         if ($path === '/api/v1/tasks') {
@@ -153,5 +190,12 @@ final class RestAdapter
     public static function error(int $status, string $code, string $message, array $headers = []): Response
     {
         return Response::json($status, ErrorBody::of($code, $message), $headers);
+    }
+
+    private static function isReservedSlotOperation(string $method, string $path): bool
+    {
+        return ($path === '/api/v1/reserved-slots' && in_array($method, ['GET', 'PUT'], true))
+            || ($path === '/api/v1/reserved-slots/import' && $method === 'POST')
+            || (preg_match('#^/api/v1/reserved-slots/[^/]+/[^/]+$#', $path) === 1 && $method === 'DELETE');
     }
 }

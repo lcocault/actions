@@ -21,18 +21,23 @@ final class ReservedSlotServiceTest extends DbTestCase
 
     public function testUpsertUpdatesTheSameRowAndPreservesCreationTimestamp(): void
     {
-        $first = $this->service->upsert($this->slot());
+        $created = $this->service->upsert($this->slot());
+        $first = $created['slot'];
+        self::assertSame('created', $created['result']);
+        self::assertSame([], $created['conflicts']);
         self::assertSame('  Réunion source  ', $first['title']);
         self::assertSame('2026-01-01T10:00:00.000000Z', $first['starts_at']);
 
         $this->pdo->prepare("UPDATE reserved_slots SET updated_at = '2000-01-01 00:00:00+00' WHERE id = ?")
             ->execute([$first['id']]);
-        $second = $this->service->upsert($this->slot([
+        $updated = $this->service->upsert($this->slot([
             'title' => 'Titre corrigé',
             'starts_at' => '2026-01-01T12:00:00+02:00',
             'ends_at' => '2026-01-01T11:30:00Z',
         ]));
+        $second = $updated['slot'];
 
+        self::assertSame('updated', $updated['result']);
         self::assertSame($first['id'], $second['id']);
         self::assertSame($first['created_at'], $second['created_at']);
         self::assertSame('Titre corrigé', $second['title']);

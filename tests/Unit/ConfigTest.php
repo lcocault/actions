@@ -19,7 +19,7 @@ final class ConfigTest extends TestCase
 
     public function testMissingAuthenticationConfigurationFailsExplicitly(): void
     {
-        foreach (['AUTH_BEARER_TOKEN', 'PORTAL_PASSWORD_HASH', 'PORTAL_LOGIN_RATE_LIMIT_KEY'] as $name) {
+        foreach (['AUTH_BEARER_TOKEN', 'IMPORT_BEARER_TOKEN', 'PORTAL_PASSWORD_HASH', 'PORTAL_LOGIN_RATE_LIMIT_KEY'] as $name) {
             try {
                 $env = self::base();
                 unset($env[$name]);
@@ -42,12 +42,15 @@ final class ConfigTest extends TestCase
         self::assertSame(['127.0.0.1', 'localhost', '[::1]'], $c->mcpAllowedHosts);
         self::assertSame(['127.0.0.1', 'localhost', '[::1]'], $c->restAllowedHosts);
         self::assertSame(TestCredentials::bearerToken(), $c->authBearerToken);
+        self::assertSame(TestCredentials::importBearerToken(), $c->importBearerToken);
     }
 
     public function testInvalidAuthenticationConfigurationFailsWithoutEchoingSecrets(): void
     {
         foreach ([
             ['AUTH_BEARER_TOKEN' => 'short'],
+            ['IMPORT_BEARER_TOKEN' => 'short'],
+            ['IMPORT_BEARER_TOKEN' => TestCredentials::bearerToken()],
             ['PORTAL_PASSWORD_HASH' => 'not-a-password-hash'],
             ['PORTAL_LOGIN_RATE_LIMIT_KEY' => 'short'],
         ] as $invalid) {
@@ -130,6 +133,7 @@ final class ConfigTest extends TestCase
             $file,
             "DB_NAME=fichier\nDB_USER=fu\n"
             . "AUTH_BEARER_TOKEN=" . TestCredentials::bearerToken() . "\n"
+            . "IMPORT_BEARER_TOKEN=" . TestCredentials::importBearerToken() . "\n"
             . "PORTAL_PASSWORD_HASH=" . TestCredentials::passwordHash() . "\n"
             . "PORTAL_LOGIN_RATE_LIMIT_KEY=" . TestCredentials::rateLimitKey() . "\n",
         );

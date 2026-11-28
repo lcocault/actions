@@ -33,6 +33,7 @@ final class Config
         public readonly string $portalPasswordHash = '',
         public readonly string $portalLoginRateLimitKey = '',
         public readonly array $restAllowedHosts = self::DEFAULT_REST_HOSTS,
+        public readonly string $importBearerToken = '',
     ) {
     }
 
@@ -48,13 +49,16 @@ final class Config
                 throw new \InvalidArgumentException("Variable de configuration manquante : $key.");
             }
         }
-        foreach (['AUTH_BEARER_TOKEN', 'PORTAL_PASSWORD_HASH', 'PORTAL_LOGIN_RATE_LIMIT_KEY'] as $key) {
+        foreach (['AUTH_BEARER_TOKEN', 'IMPORT_BEARER_TOKEN', 'PORTAL_PASSWORD_HASH', 'PORTAL_LOGIN_RATE_LIMIT_KEY'] as $key) {
             if (($env[$key] ?? '') === '') {
                 throw new \InvalidArgumentException("Variable de configuration manquante : $key.");
             }
         }
         if (strlen($env['AUTH_BEARER_TOKEN']) < 32) {
             throw new \InvalidArgumentException('AUTH_BEARER_TOKEN invalide.');
+        }
+        if (strlen($env['IMPORT_BEARER_TOKEN']) < 32 || hash_equals($env['AUTH_BEARER_TOKEN'], $env['IMPORT_BEARER_TOKEN'])) {
+            throw new \InvalidArgumentException('IMPORT_BEARER_TOKEN invalide ou identique à AUTH_BEARER_TOKEN.');
         }
         if ((password_get_info($env['PORTAL_PASSWORD_HASH'])['algoName'] ?? 'unknown') === 'unknown') {
             throw new \InvalidArgumentException('PORTAL_PASSWORD_HASH invalide.');
@@ -90,6 +94,7 @@ final class Config
             $env['PORTAL_PASSWORD_HASH'],
             $env['PORTAL_LOGIN_RATE_LIMIT_KEY'],
             $restHosts === [] ? self::DEFAULT_REST_HOSTS : $restHosts,
+            $env['IMPORT_BEARER_TOKEN'],
         );
     }
 

@@ -11,6 +11,11 @@ final class TestCredentials
         return str_repeat('t', 48);
     }
 
+    public static function importBearerToken(): string
+    {
+        return str_repeat('i', 48);
+    }
+
     public static function rateLimitKey(): string
     {
         return str_repeat('k', 48);
@@ -29,6 +34,7 @@ final class TestCredentials
     {
         return [
             'AUTH_BEARER_TOKEN' => self::bearerToken(),
+            'IMPORT_BEARER_TOKEN' => self::importBearerToken(),
             'PORTAL_PASSWORD_HASH' => self::passwordHash(),
             'PORTAL_LOGIN_RATE_LIMIT_KEY' => self::rateLimitKey(),
         ];

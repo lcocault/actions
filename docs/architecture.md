@@ -1634,12 +1634,44 @@ La note [Conception de l’agenda et de l’authentification](agenda-design.md) 
 - Le portail expose `GET/POST /login`; le POST exige `Origin` conforme si présent et le jeton CSRF existant. `PORTAL_PASSWORD_HASH` est vérifié avec `password_verify`; après succès, l’identifiant de session est renouvelé. Les pages métier et `POST /logout` exigent une session authentifiée; la déconnexion exige CSRF.
 - Session portail : cookie `HttpOnly`, `SameSite=Strict`, `Secure` sous HTTPS, durée de cookie de 8 h; expiration après 30 min d’inactivité ou 8 h absolues.
 - Limitation atomique et persistante : au plus cinq tentatives sur 15 min par `REMOTE_ADDR`; empreinte HMAC-SHA-256 avec `PORTAL_LOGIN_RATE_LIMIT_KEY`, sans conserver l’adresse en clair; suppression des lignes âgées d’un jour. Migration additive `0006_portal_login_attempts.sql`, sans donnée métier ni stockage des mots de passe/jetons.
-- Configuration obligatoire au démarrage : `AUTH_BEARER_TOKEN` (≥32 caractères), `PORTAL_PASSWORD_HASH` (hash reconnu par PHP) et `PORTAL_LOGIN_RATE_LIMIT_KEY` (≥32 caractères). Variables d’hôtes REST : `REST_ALLOWED_HOSTS`.
+- Configuration obligatoire au démarrage : `AUTH_BEARER_TOKEN` et `IMPORT_BEARER_TOKEN` (≥32 caractères, distincts), `PORTAL_PASSWORD_HASH` (hash reconnu par PHP) et `PORTAL_LOGIN_RATE_LIMIT_KEY` (≥32 caractères). Variables d’hôtes REST : `REST_ALLOWED_HOSTS`.
 - Aucune dépendance ajoutée. Aucune migration appliquée sur AlwaysData. Restent **non vérifiés** sur cet hébergement : transmission de `Authorization` par FastCGI, adresse `REMOTE_ADDR` fournie derrière un éventuel proxy, options de session et versions exactes de PHP/PostgreSQL. Ne pas déployer avant ces vérifications.
 
 ### Créneaux réservés — issue #18 (modèle validé, couche commune livrée)
 
 - La migration additive `0007_reserved_slots.sql` crée `reserved_slots` avec identifiant interne, titre original, instants `timestamptz`, catégorie et horodatages. L’identité est unique sur `(source, external_id)`; `gmail` correspond à `Perso` et `outlook` à `Pro`. La base et le validateur imposent la cohérence source/catégorie, les longueurs (titre ≤255, identifiant ≤512), le titre et l’identifiant non blancs et une fin postérieure au début. Pas de migration « down »; les tâches existantes ne sont pas modifiées.
-- `ReservedSlotService` valide et expose l’upsert idempotent, la suppression unitaire non idempotente (erreur `reserved_slot_not_found`) et la liste temporelle facultativement filtrée par catégorie. Les périodes et créneaux sont semi-ouverts (`[début, fin)`); les instants machine sont RFC 3339 avec décalage explicite et les sorties sont UTC. `ReservedSlotRepository` porte les requêtes SQL paramétrées. `Bootstrap::reservedSlotService()` fournit le cas d’usage commun aux futurs adaptateurs.
-- **Détection des conflits avec les tâches `scheduled` reportée à l’issue #20**, en même temps que l’ajout de leur état et de leur plage planifiée. Aucun statut provisoire ni modification des tâches n’est introduit ici. Le cas d’usage et son dépôt commun sont le point d’extension pour ajouter cette lecture lorsque le schéma sera disponible.
+- `ReservedSlotService` valide et expose l’upsert idempotent, l’import par élément, la suppression unitaire non idempotente (erreur `reserved_slot_not_found`) et la liste temporelle facultativement filtrée par catégorie. Les périodes et créneaux sont semi-ouverts (`[début, fin)`); les instants machine sont RFC 3339 avec décalage explicite et les sorties sont UTC. `ReservedSlotRepository` porte les requêtes SQL paramétrées. `Bootstrap::reservedSlotService()` fournit le cas d’usage commun; #19 le branche aux adaptateurs REST et MCP.
+- **Détection des conflits avec les tâches `scheduled` reportée à l’issue #20**, en même temps que l’ajout de leur état et de leur plage planifiée. Aucun statut provisoire ni modification des tâches n’est introduit ici. #19 expose dès maintenant le champ `conflicts` et le point unique `ReservedSlotRepository::findScheduledTaskConflicts()`; cette méthode renvoie une liste vide jusqu’à ce que le schéma soit disponible.
 - Aucune route REST, outil MCP ou page portail n’est ajoutée dans #18. La migration n’a pas été appliquée sur AlwaysData; compatibilité d’hébergement non vérifiée.
+
+### Interfaces des créneaux réservés — issue #19 (validées le 2026-11-28)
+
+Les interfaces REST et MCP appellent `ReservedSlotService`; aucune validation métier n’est dupliquée dans les adaptateurs. Les requêtes d’écriture et de conflit utilisent le verrou transactionnel `actions.task_dependencies`, déjà partagé avec le trigger anti-cycle. L’import en lot valide et écrit chaque élément dans sa propre transaction : une entrée invalide n’annule pas les autres.
+
+#### REST
+
+Toutes les routes ci-dessous exigent `AUTH_BEARER_TOKEN` ou `IMPORT_BEARER_TOKEN`, en plus du contrôle `Host`.
+
+| Méthode et chemin | Entrée | Succès |
+|---|---|---|
+| `PUT /api/v1/reserved-slots` | Objet avec `source`, `external_id`, `title`, `starts_at`, `ends_at`, `category` | `201` si créé, `200` si mis à jour; `{result, slot, conflicts}` |
+| `POST /api/v1/reserved-slots/import` | `{ "items": [<créneaux>, ...] }` | `200`; `{results: [...]}`, un résultat indexé par entrée |
+| `DELETE /api/v1/reserved-slots/{source}/{external_id}` | Aucun corps | `204`; identité absente : `404 reserved_slot_not_found` |
+| `GET /api/v1/reserved-slots?starts_at=…&ends_at=…&category=…` | Début et fin RFC 3339 obligatoires; catégorie facultative | `200`; `{items: [...]}`; liste des intervalles semi-ouverts chevauchant la période |
+
+Un résultat d’import contient `index`, `result` (`created`, `updated` ou `rejected`), puis `slot` et `conflicts` pour un succès, ou `error:{code,message,details?}` pour un rejet (même contenu que l’objet `error` des erreurs HTTP/MCP). `conflicts` est une liste d’objets `{id,title,starts_at,ends_at}`. Jusqu’à la livraison de #20, cette liste est vide; `ReservedSlotRepository::findScheduledTaskConflicts()` est le point unique à compléter lorsque les colonnes et le statut `scheduled` seront disponibles.
+
+Le lot est une liste JSON de 0 à 100 éléments. Un corps invalide ou un lot non-liste est refusé avec `400 invalid_json` ou `422 batch_invalid`; plus de 100 éléments est refusé globalement avec `422 batch_too_large` et `details.max_items: 100`. Les créneaux invalides sont rejetés individuellement; les écritures réussies sont conservées. Les erreurs de base restent des erreurs globales de service, sans résultat de succès fictif.
+
+#### MCP
+
+`POST /mcp` conserve JSON-RPC 2.0 et le Bearer. Le jeton d’import permet `initialize`, `tools/list` (découverte) et uniquement les appels aux outils de créneaux; il ne permet pas les outils de tâches ni `ping`. Le jeton utilisateur `AUTH_BEARER_TOKEN` permet tous les outils. Les erreurs de domaine sont renvoyées dans `isError: true` avec le même objet `error` que REST; les rejets individuels d’un import font partie du résultat normal de l’outil.
+
+| Outil | Entrée | Cas d’usage |
+|---|---|---|
+| `upsert_reserved_slot` | Créneau complet | Upsert unitaire; résultat `created` ou `updated`, `slot`, `conflicts` |
+| `import_reserved_slots` | `{items: [{...}, ...]}`, 100 au plus | Import partiel; résultat par index, limites et conflits identiques à REST |
+| `delete_reserved_slot` | `{source, external_id}` | Suppression unitaire; identité absente : `reserved_slot_not_found` |
+| `list_reserved_slots` | `{starts_at, ends_at, category?}` | Liste des créneaux qui chevauchent la période |
+
+Les descriptions et `inputSchema` MCP précisent les champs, les formats RFC 3339 avec décalage explicite, la correspondance source/catégorie et la limite du lot pour qu’un agent puisse utiliser les outils sans documentation externe. Aucun schéma de données ni dépendance n’est ajouté dans #19. La lecture des tâches `scheduled` et le remplissage de `conflicts` restent dépendants de #20.

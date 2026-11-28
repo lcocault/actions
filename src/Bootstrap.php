@@ -21,6 +21,7 @@ use Actions\Portal\NativeSession;
 use Actions\Portal\PortalAdapter;
 use Actions\Portal\Session;
 use Actions\Rest\ProjectController;
+use Actions\Rest\ReservedSlotController;
 use Actions\Rest\RestAdapter;
 use Actions\Rest\TaskController;
 
@@ -85,6 +86,7 @@ final class Bootstrap
         $basePath = $config->appBasePath;
         $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
         $connect = self::connection($config);
+        $reservedSlots = new ReservedSlotService(new ReservedSlotRepository($connect));
 
         return new Kernel(
             new PortalAdapter(
@@ -98,8 +100,25 @@ final class Bootstrap
                 loginAttempts: new LoginAttemptLimiter($connect, $config->portalLoginRateLimitKey),
                 portalPasswordHash: $config->portalPasswordHash,
             ),
-            new RestAdapter($diagnostic, new TaskController($tasks, $basePath), new ProjectController($projects, $basePath), $config->authBearerToken, $config->restAllowedHosts),
-            new McpAdapter($diagnostic, $tasks, $projects, $config->mcpAllowedOrigins, $config->mcpAllowedHosts, $config->authBearerToken),
+            new RestAdapter(
+                $diagnostic,
+                new TaskController($tasks, $basePath),
+                new ProjectController($projects, $basePath),
+                $config->authBearerToken,
+                $config->restAllowedHosts,
+                $config->importBearerToken,
+                new ReservedSlotController($reservedSlots),
+            ),
+            new McpAdapter(
+                $diagnostic,
+                $tasks,
+                $projects,
+                $config->mcpAllowedOrigins,
+                $config->mcpAllowedHosts,
+                $config->authBearerToken,
+                $config->importBearerToken,
+                $reservedSlots,
+            ),
             $basePath,
         );
     }
