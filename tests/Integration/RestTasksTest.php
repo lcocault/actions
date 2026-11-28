@@ -17,6 +17,7 @@ use Actions\Mcp\McpAdapter;
 use Actions\Portal\PortalAdapter;
 use Actions\Rest\RestAdapter;
 use Actions\Rest\TaskController;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -38,7 +39,7 @@ final class RestTasksTest extends DbTestCase
 
     private function send(string $method, string $path, ?Kernel $kernel = null): Response
     {
-        return ($kernel ?? $this->kernel)->handle(new Request($method, $path));
+        return ($kernel ?? $this->kernel)->handle(new Request($method, $path, TestCredentials::authenticatedHeaders()));
     }
 
     /** @return array<string,mixed> */
@@ -266,7 +267,18 @@ final class RestTasksTest extends DbTestCase
 
     public function testUnreachableDatabaseGives503(): void
     {
-        $config = new Config('test', '127.0.0.1', 1, 'secret_db', 'secret_user', 'secret_pwd', []);
+        $config = new Config(
+            'test',
+            '127.0.0.1',
+            1,
+            'secret_db',
+            'secret_user',
+            'secret_pwd',
+            [],
+            authBearerToken: TestCredentials::bearerToken(),
+            portalPasswordHash: TestCredentials::passwordHash(),
+            portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
+        );
         $kernel = Bootstrap::kernel($config);
         foreach ([['GET', '/api/v1/tasks/1'], ['PUT', '/api/v1/tasks/1/required-actions/2'], ['DELETE', '/api/v1/tasks/1']] as [$method, $path]) {
             $r = $this->send($method, $path, $kernel);
@@ -304,8 +316,8 @@ final class RestTasksTest extends DbTestCase
 
         return new Kernel(
             new PortalAdapter($service, $projects, \Actions\Tests\Support\Services::overview($connect), new \Actions\Tests\Support\ArraySession(), ['127.0.0.1']),
-            new RestAdapter($diagnostic, new TaskController($service), new \Actions\Rest\ProjectController($projects)),
-            new McpAdapter($diagnostic, $service, $projects, [], ['127.0.0.1']),
+            new RestAdapter($diagnostic, new TaskController($service), new \Actions\Rest\ProjectController($projects), TestCredentials::bearerToken(), ['127.0.0.1']),
+            new McpAdapter($diagnostic, $service, $projects, [], ['127.0.0.1'], TestCredentials::bearerToken()),
         );
     }
 }

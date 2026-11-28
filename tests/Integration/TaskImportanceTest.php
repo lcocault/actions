@@ -13,6 +13,7 @@ use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Migrator;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 
 /**
  * Importance d'une action (Mineure, Majeure, Critique) : migration 0005, couche commune, REST, MCP et portail
@@ -42,7 +43,7 @@ final class TaskImportanceTest extends DbTestCase
     /** @param array<string,mixed> $query */
     private function rest(string $method, string $path, mixed $body = null, array $query = []): Response
     {
-        return $this->kernel->handle(new Request($method, $path, [], $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
+        return $this->kernel->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
     }
 
     /** @return array<string,mixed> */
@@ -61,7 +62,7 @@ final class TaskImportanceTest extends DbTestCase
     private function rpc(string $name, array $arguments): array
     {
         $body = json_encode(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments === [] ? new \stdClass() : $arguments]], JSON_THROW_ON_ERROR);
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => self::HOST, 'content-type' => 'application/json'], $body));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => self::HOST, 'content-type' => 'application/json']), $body));
         self::assertSame(200, $r->status, $r->body);
 
         return $this->json($r);
@@ -424,7 +425,7 @@ final class TaskImportanceTest extends DbTestCase
 
     public function testMcpSchemasDeclareImportance(): void
     {
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => self::HOST, 'content-type' => 'application/json'], json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => self::HOST, 'content-type' => 'application/json']), json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])));
         $tools = [];
         foreach ($this->json($r)['result']['tools'] as $tool) {
             $tools[$tool['name']] = $tool['inputSchema'];

@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 2026-11-28
+
+- Authentification : REST (sauf la santé) et MCP exigent un jeton Bearer; le portail ajoute une connexion par mot de passe, des sessions à durée limitée et une déconnexion. Les tentatives échouées sont limitées en PostgreSQL via empreinte HMAC; migration additive `0006_portal_login_attempts.sql`. Configuration obligatoire documentée; aucun secret versionné.
+- Vérifications : `php -l` et `git diff --check` réussis. PHPUnit non exécuté (dépendances `vendor/` absentes); intégration PostgreSQL non vérifiée (serveur local indisponible). Aucun déploiement ni migration opérationnelle.
+
 ## 2026-11-12
 
 - Portail : accès « Matrice globale » depuis la navigation; la grille agrège les tâches de tous les projets, Pro et Perso. Les matrices projet restent disponibles. Aucun changement de données, de migration ou de dépendance.

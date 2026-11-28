@@ -16,6 +16,12 @@
     <a href="<?= $url('/tasks/new') ?>">Nouvelle tâche</a>
     <a href="<?= $url('/projects') ?>">Projets</a>
     <a href="<?= $url('/matrix') ?>">Matrice globale</a>
+<?php if ($authenticated): ?>
+    <form method="post" action="<?= $url('/logout') ?>">
+      <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+      <button type="submit">Déconnexion</button>
+    </form>
+<?php endif; ?>
   </nav>
 </header>
 <main id="contenu">

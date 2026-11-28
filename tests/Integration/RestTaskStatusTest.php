@@ -9,6 +9,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Migrator;
+use Actions\Tests\Support\TestCredentials;
 
 /** Cycle de vie en REST (PATCH avec status, filtres de GET /tasks) : Kernel -> RestAdapter -> TaskService -> PostgreSQL réel. */
 final class RestTaskStatusTest extends DbTestCase
@@ -25,7 +26,7 @@ final class RestTaskStatusTest extends DbTestCase
     /** @param array<string,mixed> $query */
     private function send(string $method, string $path, string $body = '', array $query = []): Response
     {
-        return $this->kernel->handle(new Request($method, $path, [], $body, $query));
+        return $this->kernel->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $body, $query));
     }
 
     /** @param array<string,mixed> $data @return array<string,mixed> */

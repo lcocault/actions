@@ -1,15 +1,15 @@
 # Conception de l’agenda et de l’authentification
 
-État de cette note : **proposé**. Les décisions déjà données dans l’issue #16 sont rappelées comme telles; les choix d’architecture ci-dessous restent soumis à validation. Le Developer ne les implémente pas avant validation.
+État de cette note : **validé par l’utilisateur le 2026-11-28**. Les choix proposés dans cette note, y compris les points listés à la fin, s’appliquent aux issues #17 à #23.
 
 ## Existant vérifié
 
 - `Project` est géré par `ProjectService` et `ProjectRepository`; sa catégorie (`Pro` ou `Perso`) est la source de catégorie des tâches. Une tâche ne porte pas sa propre catégorie.
 - `TaskService` est le cas d’usage commun aux adaptateurs REST, MCP et portail. `TaskRepository` contient le SQL paramétré; les adaptateurs traduisent les entrées/sorties et ne portent pas les règles métier. `Bootstrap` injecte les mêmes services dans les trois interfaces.
 - Le statut actuel est `todo`, `in_progress` ou `done` (`TaskStatus`); `tasks.completed_at` est contraint en base par rapport à `done`. Les plages planifiées et les réunions n’existent pas.
-- Le portail rend des pages PHP côté serveur. `PortalAdapter` contrôle `Host`; sur les POST, il contrôle `Origin` quand celui-ci est présent, puis exige `_csrf` en session et le compare avec `hash_equals`. `NativeSession` utilise le cookie `actions_session` (`HttpOnly`, `SameSite=Strict`, `Secure` si HTTPS). Il n’existe pas encore de formulaire de connexion ni de session authentifiée.
-- MCP contrôle `Host` et, si `Origin` est présent, l’autorise selon `MCP_ALLOWED_ORIGINS`. REST n’a actuellement ni authentification ni contrôle `Host`/`Origin` propre. Ces contrôles ne sont pas une authentification.
-- Les migrations existantes vont de `0001` à `0005`. `bin/migrate` applique les fichiers `NNNN_description.sql` dans une transaction chacun, vérifie les checksums dans `schema_migrations`, et n’a pas de migrations « down ». Une migration appliquée n’est jamais réécrite. L’outil refuse les migrations en production sauf autorisation explicite.
+- Le portail rend des pages PHP côté serveur. `PortalAdapter` contrôle `Host`; sur les POST, il contrôle `Origin` quand celui-ci est présent, puis exige `_csrf` en session et le compare avec `hash_equals`. `NativeSession` utilise le cookie `actions_session` (`HttpOnly`, `SameSite=Strict`, `Secure` si HTTPS). Issue #17 : connexion par mot de passe haché, session authentifiée et limitation d’essais.
+- MCP contrôle `Host`, `Origin` si présent, et le jeton Bearer. REST exige également le jeton sauf sur la route de santé et contrôle `Host`; ces contrôles d’hôte/origine restent des protections supplémentaires, pas une authentification.
+- Les migrations existantes vont de `0001` à `0006`. `bin/migrate` applique les fichiers `NNNN_description.sql` dans une transaction chacun, vérifie les checksums dans `schema_migrations`, et n’a pas de migrations « down ». Une migration appliquée n’est jamais réécrite. L’outil refuse les migrations en production sauf autorisation explicite.
 - Références de vérification : `src/Application/TaskService.php`, `TaskStatus.php`, `TaskRepository.php`, `ProjectService.php`; `src/Bootstrap.php`; `src/Portal/PortalAdapter.php`, `NativeSession.php`; `src/Mcp/McpAdapter.php`; `src/Rest/RestAdapter.php`; `database/migrations/README.md`, `bin/migrate`.
 
 ## Exigences déjà arrêtées pour le chantier
@@ -25,13 +25,13 @@ Les éléments suivants sont des décisions fonctionnelles données dans l’iss
 - Le titre source d’une réunion est conservé tel quel. Une tâche `scheduled` dont la plage est dépassée reste `scheduled`, est signalée à la lecture et n’est remise en `todo` que manuellement.
 - REST et MCP utilisent un jeton Bearer; le portail utilise un mot de passe unique et une session.
 
-## Modèle proposé
+## Modèle validé
 
 ### Réunions : `reserved_slots`
 
 Une réunion importée est un créneau réservé indépendant des tâches.
 
-| Champ proposé | Type PostgreSQL | Règle |
+| Champ | Type PostgreSQL | Règle |
 |---|---|---|
 | `id` | `bigint GENERATED ALWAYS AS IDENTITY` | Clé primaire interne |
 | `source` | `text` | Liste fermée : `gmail` ou `outlook` |
@@ -41,7 +41,7 @@ Une réunion importée est un créneau réservé indépendant des tâches.
 | `category` | `text` | `Perso` pour `gmail`, `Pro` pour `outlook`; contrainte en base |
 | `created_at`, `updated_at` | `timestamptz` | Horodatages UTC par défaut |
 
-La clé d’upsert proposée est `(source, external_id)`, avec unicité en base. L’identifiant d’un fournisseur ne doit pas être confondu avec le titre ni avec l’identifiant interne. Cette clé évite une collision entre fournisseurs; la catégorie est une propriété vérifiée et non la clé d’identité. Une mise à jour conserve `created_at` et rafraîchit `updated_at`. Une suppression unitaire utilise la même identité et renvoie une erreur explicite si aucun créneau n’existe.
+La clé d’upsert validée est `(source, external_id)`, avec unicité en base. L’identifiant d’un fournisseur ne doit pas être confondu avec le titre ni avec l’identifiant interne. Cette clé évite une collision entre fournisseurs; la catégorie est une propriété vérifiée et non la clé d’identité. Une mise à jour conserve `created_at` et rafraîchit `updated_at`. Une suppression unitaire utilise la même identité et renvoie une erreur explicite si aucun créneau n’existe.
 
 Alternative écartée : `(category, external_id)` seul. La catégorie ne désigne pas nécessairement de façon durable un espace de noms d’identifiants. Le couplage source/catégorie est vérifié lors de l’écriture.
 
@@ -57,7 +57,7 @@ Le début et la fin représentent des instants absolus. Les interfaces machine a
 
 - Les intervalles sont **semi-ouverts** : `[début, fin)`. Deux plages adjacentes, où la première finit exactement au début de la seconde, ne se chevauchent pas.
 - Il y a chevauchement si `a.start < b.end AND a.end > b.start`. Cette règle s’applique aux réunions, aux tâches planifiées et aux limites des plages demandées par une vue d’agenda.
-- La seule durée minimale métier proposée est une durée strictement positive (`fin > début`). Aucun minimum arbitraire (par exemple 15 ou 30 minutes) n’est imposé. L’interface de saisie peut proposer une précision à la minute, sans interdire aux interfaces machine une précision plus fine si les fournisseurs la transmettent.
+- La seule durée minimale métier est une durée strictement positive (`fin > début`). Aucun minimum arbitraire (par exemple 15 ou 30 minutes) n’est imposé. L’interface de saisie peut proposer une précision à la minute, sans interdire aux interfaces machine une précision plus fine si les fournisseurs la transmettent.
 - Les plages passées sont valides. Une plage est « dépassée » lorsque son `ends_at` est inférieur ou égal à l’instant courant; ce signal est calculé à la lecture, sans mutation de statut.
 
 ## Règles de cohérence et de concurrence
@@ -66,48 +66,48 @@ La validation des plages, des dépendances et des chevauchements vit dans un cas
 
 Pour éviter que deux planifications concurrentes créent un chevauchement, et qu’un import de réunion passe en même temps qu’une planification, toutes les mutations pertinentes (planifier/modifier/déplanifier, statut ayant un effet sur la planification, upsert de réunion) prennent le même verrou transactionnel PostgreSQL avant les contrôles. Un verrou consultatif transactionnel est déjà utilisé par le trigger anti-cycle actuel; sa réutilisation évite une dépendance d’extension PostgreSQL. L’upsert de réunion conserve son acceptation en cas de conflit, puis retourne les tâches conflictuelles constatées sous le verrou. Le conflit n’est pas stocké : il est recalculable à la lecture et disparaît si l’un des créneaux concernés change ou est supprimé.
 
-Les décisions fournies fixent les contrôles lors de la planification et d’une modification de plage, mais ne précisent pas tous les changements de statut ou de dépendance postérieurs. Propositions à valider avant implémentation :
+Règles validées pour les changements de statut et de dépendance postérieurs à une planification :
 
 1. Une transition `scheduled` → `in_progress` ou `done` efface les deux bornes et libère la plage; `scheduled` → `todo` les efface également. Cela maintient l’invariant « plage présente si et seulement si statut `scheduled` ».
 2. Refuser le retour d’un prérequis `scheduled` vers `todo` tant qu’une tâche planifiée dépend de lui, plutôt que d’invalider sa planification. De même, refuser l’ajout d’un prérequis incompatible à une tâche déjà planifiée.
 3. Les réunions peuvent être importées en conflit; en revanche, une modification de la plage d’une réunion reste un upsert accepté et recalcule les conflits, comme l’import initial.
 
-## Authentification proposée
+## Authentification validée — issue #17
 
 ### REST et MCP
 
-Toutes les routes métier REST (`/api/v1/...`) et toutes les requêtes MCP (`POST /mcp`) exigent un jeton porteur transmis explicitement dans l’en-tête `Authorization` (et non un cookie). Une absence, une forme incorrecte ou une valeur invalide renvoie `401` avant l’appel d’un cas d’usage. Aucune valeur de jeton n’est enregistrée en base, en réponse ou dans les journaux. La comparaison est effectuée en temps constant (`hash_equals`).
+Toutes les routes métier REST (`/api/v1/...`) et toutes les requêtes MCP (`POST /mcp`) exigent un jeton porteur transmis explicitement dans l’en-tête `Authorization` (et non un cookie). Une absence, une forme incorrecte ou une valeur invalide renvoie `401` avant l’appel d’un cas d’usage. Seul `GET /api/v1/health` peut rester public. Aucune valeur de jeton n’est enregistrée en base, en réponse ou dans les journaux. La comparaison est effectuée en temps constant (`hash_equals`).
 
 **Deux secrets distincts**, configurés hors dépôt :
 
 - jeton utilisateur, autorisant les cas d’usage REST et MCP ordinaires;
 - jeton d’import, limité aux opérations de créneaux réservés (upsert, suppression unitaire et lecture nécessaire à l’import).
 
-L’automatisation reçoit uniquement le jeton d’import. Cette séparation limite l’impact d’une fuite et permet une rotation indépendante. Aucun compte ni rôle général n’est ajouté. Alternative écartée : un secret partagé unique, plus simple mais impossible à révoquer sans interrompre les deux usages. Les variables de configuration exactes seront fixées avant l’implémentation; elles doivent être obligatoires en production, distinctes, jamais versionnées ni journalisées.
+L’automatisation reçoit uniquement le jeton d’import, qui sera configuré sous `IMPORT_BEARER_TOKEN` avec l’interface d’import; cette issue n’expose encore aucune opération de créneau réservé. Cette séparation limite l’impact d’une fuite et permet une rotation indépendante. Aucun compte ni rôle général n’est ajouté. Alternative écartée : un secret partagé unique, plus simple mais impossible à révoquer sans interrompre les deux usages. `AUTH_BEARER_TOKEN` (jeton utilisateur) est obligatoire dès cette issue; les deux secrets devront être distincts lorsque le jeton d’import sera introduit. Aucun secret n’est versionné ni journalisé.
 
-Le jeton n’est pas un cookie envoyé automatiquement par le navigateur : les appels REST/MCP authentifiés n’utilisent donc pas le jeton CSRF du portail. `Host` et `Origin` restent des défenses supplémentaires, jamais des substituts au Bearer. Le portail vérifie déjà `Host`; MCP vérifie déjà `Host` et les origines configurées. REST ne fait actuellement aucun de ces contrôles : ajouter un contrôle `Host` configuré pour REST est proposé, sans traiter `Origin` comme preuve d’identité. La transmission de `Authorization` à PHP/FastCGI chez AlwaysData est **non vérifiée** et bloque tout déploiement tant qu’un essai n’a pas confirmé le comportement.
+Le jeton n’est pas un cookie envoyé automatiquement par le navigateur : les appels REST/MCP authentifiés n’utilisent donc pas le jeton CSRF du portail. `Host` et `Origin` restent des défenses supplémentaires, jamais des substituts au Bearer. Le portail vérifie `Host`; MCP vérifie `Host` et les origines configurées; REST vérifie `Host` avec `REST_ALLOWED_HOSTS`, sans traiter `Origin` comme preuve d’identité. La transmission de `Authorization` à PHP/FastCGI chez AlwaysData est **non vérifiée** et bloque tout déploiement tant qu’un essai n’a pas confirmé le comportement.
 
 ### Portail
 
-Le portail conserve son formulaire HTML et sa session native. La page de connexion crée une session non authentifiée et un formulaire avec le jeton CSRF existant; son POST suit le même contrôle `Origin` et `_csrf` que les autres POST. Après vérification du mot de passe par `password_verify` contre un hash configuré hors dépôt, l’identifiant de session est renouvelé et la session est marquée authentifiée. Les pages métier, y compris les lectures, sont protégées; la connexion et les ressources strictement nécessaires à celle-ci sont les seules exceptions. La déconnexion est un POST protégé par CSRF et détruit la session. Une expiration d’inactivité et une limite de durée de session sont requises; l’expiration invalide l’accès métier. Ne jamais journaliser le mot de passe, son hash, les jetons CSRF ni les secrets Bearer.
+Le portail conserve son formulaire HTML et sa session native. `PORTAL_PASSWORD_HASH` contient le résultat de `password_hash`; la page de connexion crée une session non authentifiée et un formulaire avec le jeton CSRF existant; son POST suit le même contrôle `Origin` et `_csrf` que les autres POST. Après vérification par `password_verify`, l’identifiant de session est renouvelé et la session est marquée authentifiée. Les pages métier, y compris les lectures, sont protégées; la connexion et sa feuille de style sont les seules ressources publiques. La déconnexion est un POST protégé par CSRF et détruit la session. La session expire après 30 minutes d’inactivité ou 8 heures au total; le cookie expire au plus tard après 8 heures. Ne jamais journaliser le mot de passe, son hash, les jetons CSRF ni les secrets Bearer.
 
-Le jeton CSRF reste requis pour toute écriture du portail, y compris connexion et déconnexion; `Origin` absent reste accepté selon le mécanisme existant, mais s’il est présent il doit correspondre à `Host` et au port. Ne pas assouplir les protections déjà testées. Le cookie conserve `HttpOnly`, `SameSite=Strict` et `Secure` sous HTTPS; la session doit être renouvelée après connexion et détruite à la déconnexion.
+Le jeton CSRF reste requis pour toute écriture du portail, y compris connexion et déconnexion; `Origin` absent reste accepté selon le mécanisme existant, mais s’il est présent il doit correspondre à `Host` et au port. Ne pas assouplir les protections déjà testées. Le cookie conserve `HttpOnly`, `SameSite=Strict` et `Secure` sous HTTPS; la session est renouvelée après connexion et détruite à la déconnexion.
 
-La limitation des essais de connexion échoués exigée par l’issue #17 doit être persistante et atomique; proposition : petit compteur PostgreSQL avec fenêtre d’expiration, indexé par empreinte HMAC de l’adresse cliente plutôt que par une adresse en clair, et nettoyage des entrées expirées. Le stockage de l’adresse transmise par un proxy doit être vérifié avant de choisir la source d’adresse et le seuil. Ne pas dépendre d’un service externe ou d’un stockage local supposé disponible.
+La limitation des essais de connexion est persistante et atomique : au plus cinq tentatives sur une fenêtre de 15 minutes par adresse cliente, compteur PostgreSQL indexé par empreinte HMAC et nettoyage des empreintes d’un jour. `PORTAL_LOGIN_RATE_LIMIT_KEY` est une clé distincte des secrets de connexion. L’adresse est l’adresse du pair (`REMOTE_ADDR`); les en-têtes transférés par proxy ne sont pas fiables par défaut. Ne pas dépendre d’un service externe ou d’un stockage local supposé disponible.
 
-## Découpage proposé des migrations
+## Découpage validé des migrations
 
-Le dépôt possède actuellement les migrations `0001` à `0005`. Découper les changements pour que chaque migration soit additive, traçable et cohérente avec une tranche; adapter les numéros aux fichiers réellement présents à l’implémentation.
+Le dépôt possède actuellement les migrations `0001` à `0006`. Découper les changements pour que chaque migration soit additive, traçable et cohérente avec une tranche.
 
-1. **Authentification (issue #17)** : si le limiteur persistant proposé est validé, ajouter une table dédiée aux tentatives de connexion, sans table d’utilisateurs ni stockage des jetons/mots de passe. Sinon, documenter explicitement le mécanisme de remplacement avant d’attribuer ce numéro.
+1. **Authentification (issue #17)** : migration `0006_portal_login_attempts`, table dédiée aux tentatives de connexion, sans table d’utilisateurs ni stockage des jetons/mots de passe.
 2. **Créneaux réservés (issue #18)** : créer `reserved_slots`, ses contraintes `CHECK` et sa contrainte unique `(source, external_id)`, ainsi que les index nécessaires aux recherches temporelles.
 3. **Planification des tâches (issue #20)** : ajouter les deux colonnes nullables, élargir le `CHECK` des statuts à `scheduled`, et ajouter les contraintes de cohérence statut/plage et de durée. Les tâches existantes conservent leur état et reçoivent deux valeurs nulles; aucun backfill de rendez-vous n’est inventé.
 
-Ne pas réécrire `0001`–`0005`, ne pas créer de migrations « down ». La mention « migration réversible » dans les issues #18 et #20 est à corriger : elle contredit la politique validée du dépôt. Une correction après application passe par une migration additive ultérieure ou une restauration de sauvegarde, selon décision explicite. Exécuter `php bin/migrate status`, sauvegarder avant toute migration opérationnelle, appliquer avec `php bin/migrate` seulement après autorisation explicite, puis vérifier contraintes, unicité, nombre d’enregistrements et comportement temporel. AlwaysData n’a aucune migration appliquée et aucun déploiement n’est autorisé par cette note.
+Ne pas réécrire `0001`–`0006`, ne pas créer de migrations « down ». La mention « migration réversible » dans les issues #18 et #20 est à corriger : elle contredit la politique validée du dépôt. Une correction après application passe par une migration additive ultérieure ou une restauration de sauvegarde, selon décision explicite. Exécuter `php bin/migrate status`, sauvegarder avant toute migration opérationnelle, appliquer avec `php bin/migrate` seulement après autorisation explicite, puis vérifier contraintes, unicité, nombre d’enregistrements et comportement temporel. AlwaysData n’a aucune migration appliquée et aucun déploiement n’est autorisé par cette note.
 
 ## Ordre des issues du chantier
 
-Ordre recommandé, compte tenu des dépendances et de l’authentification exigée avant toute exposition :
+Ordre validé, compte tenu des dépendances et de l’authentification exigée avant toute exposition :
 
 1. **#16 — Cadrage** : cette note et validation utilisateur.
 2. **#17 — Authentification** : avant toute route métier publique; le refus des requêtes API sans jeton valide et la protection de la connexion portail sont des prérequis de sécurité.
@@ -117,13 +117,13 @@ Ordre recommandé, compte tenu des dépendances et de l’authentification exig�
 6. **#22 — Portail, vue agenda** : après #17, #19 et #20.
 7. **#23 — Lecture consolidée REST/MCP** : après #17, #19 et #20; ajouter la dépendance #17 à l’issue, car elle expose deux interfaces authentifiées.
 
-L’ordre est donc #16, puis #17 et #18 (potentiellement en parallèle), puis #19 et #20 (potentiellement en parallèle), puis #21, #22 et #23 selon leurs dépendances. #18 et #20 doivent remplacer leur demande de migrations « réversibles » par la politique de migration en avant du dépôt.
+L’ordre des issues reste #16 à #23. #18 et #20 doivent remplacer leur demande de migrations « réversibles » par la politique de migration en avant du dépôt.
 
 ## Hébergement et validations restantes
 
-L’architecture réutilise PHP/PostgreSQL déjà présents, sans nouvelle dépendance. Le verrou consultatif PostgreSQL existe déjà dans le trigger anti-cycle. En revanche, la version PHP réellement disponible, les sessions sur l’offre cible, l’en-tête `Authorization` derrière FastCGI, le stockage de session et l’adresse cliente fiable ne sont pas tous vérifiés sur AlwaysData. Les sources et vérifications consignées dans [architecture](architecture.md), section « Prérequis AlwaysData », sont celles du 2026-10-10/12 et doivent être actualisées avant la tranche d’authentification et le déploiement. Un choix qui dépend d’un prérequis non vérifié demeure proposé.
+L’architecture réutilise PHP/PostgreSQL déjà présents, sans nouvelle dépendance. Le verrou consultatif PostgreSQL existe déjà dans le trigger anti-cycle. En revanche, la version PHP réellement disponible, les sessions sur l’offre cible, l’en-tête `Authorization` derrière FastCGI, le stockage de session et l’adresse cliente fiable ne sont pas tous vérifiés sur AlwaysData. Les sources et vérifications consignées dans [architecture](architecture.md), section « Prérequis AlwaysData », sont celles du 2026-10-10/12 et doivent être actualisées avant le déploiement. Ces limites de déploiement ne changent pas les contrats validés pour le développement local.
 
-### À valider par l’utilisateur
+### Décisions validées par l’utilisateur le 2026-11-28
 
 - Le modèle et la clé d’upsert des réunions (`source`, `external_id`) et la correspondance source/catégorie.
 - Une seule plage par tâche, le format d’entrée avec décalage explicite, les événements couvrant une journée entière, les intervalles semi-ouverts et la durée minimale strictement positive.

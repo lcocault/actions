@@ -6,6 +6,7 @@ namespace Actions\Tests\Integration;
 
 use Actions\Infrastructure\Config;
 use Actions\Infrastructure\Database;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\TestCase;
 
 /** Base dédiée (TEST_DB_NAME, défaut actions_test). Échoue explicitement si la base est absente. */
@@ -19,6 +20,7 @@ abstract class DbTestCase extends TestCase
         $env = Config::processEnvironment();
         $file = $env['ACTIONS_ENV_FILE'] ?? dirname(__DIR__, 2) . '/.env';
         $env += is_file($file) ? \Actions\Infrastructure\EnvFile::parse((string) file_get_contents($file)) : [];
+        $env += TestCredentials::environment();
         $env['DB_NAME'] = $env['TEST_DB_NAME'] ?? 'actions_test';
         $env['APP_ENV'] = 'test';
         if ($env['DB_NAME'] !== 'actions_test' && !str_ends_with($env['DB_NAME'], '_test')) {
@@ -37,7 +39,7 @@ abstract class DbTestCase extends TestCase
     /** Supprime tout le schéma métier et le suivi des migrations (base de test seulement). */
     protected function dropSchema(): void
     {
-        $this->pdo->exec('DROP TABLE IF EXISTS task_dependencies, tasks, projects, schema_migrations CASCADE');
+        $this->pdo->exec('DROP TABLE IF EXISTS portal_login_attempts, task_dependencies, tasks, projects, schema_migrations CASCADE');
         $this->pdo->exec('DROP FUNCTION IF EXISTS task_dependencies_check_cycle()');
     }
 

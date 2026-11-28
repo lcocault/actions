@@ -10,6 +10,7 @@ use Actions\Http\Request;
 use Actions\Infrastructure\Config;
 use Actions\Infrastructure\Migrator;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 
 /** Préfixe d'URL (APP_BASE_PATH) avec PostgreSQL réel : en-têtes Location et liens des pages de données. */
 final class BasePathTasksTest extends DbTestCase
@@ -23,22 +24,34 @@ final class BasePathTasksTest extends DbTestCase
         $this->migrateFresh();
         $this->session = new ArraySession();
         $c = $this->config;
-        $config = new Config('test', $c->dbHost, $c->dbPort, $c->dbName, $c->dbUser, $c->dbPassword, [], appBasePath: '/actions');
+        $config = new Config(
+            'test',
+            $c->dbHost,
+            $c->dbPort,
+            $c->dbName,
+            $c->dbUser,
+            $c->dbPassword,
+            [],
+            appBasePath: '/actions',
+            authBearerToken: TestCredentials::bearerToken(),
+            portalPasswordHash: TestCredentials::passwordHash(),
+            portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
+        );
         $this->kernel = Bootstrap::kernel($config, $this->session);
     }
 
     public function testHealthIs200UnderPrefix(): void
     {
-        self::assertSame(200, $this->kernel->handle(new Request('GET', '/actions/api/v1/health'))->status);
+        self::assertSame(200, $this->kernel->handle(new Request('GET', '/actions/api/v1/health', TestCredentials::authenticatedHeaders()))->status);
     }
 
     public function testRestCreateLocationIsPrefixed(): void
     {
-        $r = $this->kernel->handle(new Request('POST', '/actions/api/v1/tasks', [], '{"title":"T","project":"Divers Pro"}'));
+        $r = $this->kernel->handle(new Request('POST', '/actions/api/v1/tasks', TestCredentials::authenticatedHeaders(), '{"title":"T","project":"Divers Pro"}'));
         self::assertSame(201, $r->status);
         $id = json_decode($r->body, true)['id'];
         self::assertSame("/actions/api/v1/tasks/$id", $r->headers['Location']);
-        self::assertSame(200, $this->kernel->handle(new Request('GET', "/actions/api/v1/tasks/$id"))->status);
+        self::assertSame(200, $this->kernel->handle(new Request('GET', "/actions/api/v1/tasks/$id", TestCredentials::authenticatedHeaders()))->status);
     }
 
     public function testProjectPagesAreRoutedAndLinkedUnderPrefix(): void

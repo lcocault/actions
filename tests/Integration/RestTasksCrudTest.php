@@ -12,6 +12,7 @@ use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Config;
 use Actions\Infrastructure\Migrator;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** CRUD REST des tâches (POST, liste, PATCH) : Kernel -> RestAdapter -> TaskService -> PostgreSQL réel. */
@@ -28,7 +29,7 @@ final class RestTasksCrudTest extends DbTestCase
 
     private function send(string $method, string $path, ?string $body = null, ?Kernel $kernel = null): Response
     {
-        return ($kernel ?? $this->kernel)->handle(new Request($method, $path, [], $body ?? ''));
+        return ($kernel ?? $this->kernel)->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $body ?? ''));
     }
 
     /** @param array<string,mixed> $data */
@@ -220,7 +221,7 @@ final class RestTasksCrudTest extends DbTestCase
 
     public function testPostIgnoresContentTypeAndQueryString(): void
     {
-        $r = $this->kernel->handle(new Request('POST', '/api/v1/tasks', ['content-type' => 'text/plain'], '{"title":"T","project":"Divers Pro"}'));
+        $r = $this->kernel->handle(new Request('POST', '/api/v1/tasks', TestCredentials::authenticatedHeaders(['content-type' => 'text/plain']), '{"title":"T","project":"Divers Pro"}'));
         self::assertSame(201, $r->status);
     }
 
@@ -421,7 +422,18 @@ final class RestTasksCrudTest extends DbTestCase
 
     public function testUnreachableDatabaseGives503(): void
     {
-        $kernel = Bootstrap::kernel(new Config('test', '127.0.0.1', 1, 'secret_db', 'secret_user', 'secret_pwd', []));
+        $kernel = Bootstrap::kernel(new Config(
+            'test',
+            '127.0.0.1',
+            1,
+            'secret_db',
+            'secret_user',
+            'secret_pwd',
+            [],
+            authBearerToken: TestCredentials::bearerToken(),
+            portalPasswordHash: TestCredentials::passwordHash(),
+            portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
+        ));
         foreach ([['POST', '/api/v1/tasks', '{"title":"T","project":"Divers Pro"}'], ['GET', '/api/v1/tasks', null], ['PATCH', '/api/v1/tasks/1', '{}']] as [$m, $p, $b]) {
             $r = $this->send($m, $p, $b, $kernel);
             $this->assertError($r, 503, 'service_unavailable');
@@ -448,8 +460,8 @@ final class RestTasksCrudTest extends DbTestCase
 
         return new Kernel(
             new \Actions\Portal\PortalAdapter($service, $projects, \Actions\Tests\Support\Services::overview($connect), new \Actions\Tests\Support\ArraySession(), ['127.0.0.1']),
-            new \Actions\Rest\RestAdapter($diagnostic, new \Actions\Rest\TaskController($service), new \Actions\Rest\ProjectController($projects)),
-            new \Actions\Mcp\McpAdapter($diagnostic, $service, $projects, [], ['127.0.0.1']),
+            new \Actions\Rest\RestAdapter($diagnostic, new \Actions\Rest\TaskController($service), new \Actions\Rest\ProjectController($projects), TestCredentials::bearerToken(), ['127.0.0.1']),
+            new \Actions\Mcp\McpAdapter($diagnostic, $service, $projects, [], ['127.0.0.1'], TestCredentials::bearerToken()),
         );
     }
 

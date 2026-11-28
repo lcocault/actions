@@ -9,6 +9,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Migrator;
+use Actions\Tests\Support\TestCredentials;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -31,7 +32,7 @@ final class McpTasksTest extends DbTestCase
     /** @param ?array<string,mixed> $query */
     private function rest(string $method, string $path, mixed $body = null, array $query = []): Response
     {
-        return $this->kernel->handle(new Request($method, $path, [], $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
+        return $this->kernel->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR), $query));
     }
 
     /** @return array<string,mixed> réponse JSON-RPC complète */
@@ -39,7 +40,7 @@ final class McpTasksTest extends DbTestCase
     {
         $args = $argumentsJson === null ? '' : ',"arguments":' . $argumentsJson;
         $body = '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":' . json_encode($name) . $args . '}}';
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => '127.0.0.1:8080', 'content-type' => 'application/json'], $body));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => '127.0.0.1:8080', 'content-type' => 'application/json']), $body));
         self::assertSame(200, $r->status, $r->body);
         self::assertSame('application/json', $r->headers['Content-Type']);
 
@@ -593,7 +594,7 @@ final class McpTasksTest extends DbTestCase
     /** @return array<string,array<string,mixed>> outils par nom */
     private function tools(): array
     {
-        $r = $this->kernel->handle(new Request('POST', '/mcp', ['host' => '127.0.0.1:8080', 'content-type' => 'application/json'], '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'));
+        $r = $this->kernel->handle(new Request('POST', '/mcp', TestCredentials::authenticatedHeaders(['host' => '127.0.0.1:8080', 'content-type' => 'application/json']), '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'));
         $out = [];
         foreach (json_decode($r->body, true, 64, JSON_THROW_ON_ERROR)['result']['tools'] as $tool) {
             $out[$tool['name']] = $tool;

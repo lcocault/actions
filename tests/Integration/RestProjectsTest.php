@@ -9,6 +9,7 @@ use Actions\Http\Kernel;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Config;
+use Actions\Tests\Support\TestCredentials;
 
 /** REST des projets (`/api/v1/projects`) : Kernel -> RestAdapter -> ProjectController -> ProjectService -> PostgreSQL réel. */
 final class RestProjectsTest extends DbTestCase
@@ -26,7 +27,7 @@ final class RestProjectsTest extends DbTestCase
     {
         $raw = is_string($body) ? $body : ($body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR));
 
-        return ($kernel ?? $this->kernel)->handle(new Request($method, $path, [], $raw));
+        return ($kernel ?? $this->kernel)->handle(new Request($method, $path, TestCredentials::authenticatedHeaders(), $raw));
     }
 
     /** @return mixed */
@@ -226,16 +227,39 @@ final class RestProjectsTest extends DbTestCase
 
     public function testLocationHonoursTheBasePath(): void
     {
-        $config = new Config('test', $this->config->dbHost, $this->config->dbPort, $this->config->dbName, $this->config->dbUser, $this->config->dbPassword, [], appBasePath: '/actions');
+        $config = new Config(
+            'test',
+            $this->config->dbHost,
+            $this->config->dbPort,
+            $this->config->dbName,
+            $this->config->dbUser,
+            $this->config->dbPassword,
+            [],
+            appBasePath: '/actions',
+            authBearerToken: TestCredentials::bearerToken(),
+            portalPasswordHash: TestCredentials::passwordHash(),
+            portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
+        );
         $kernel = Bootstrap::kernel($config);
-        $r = $kernel->handle(new Request('POST', '/actions/api/v1/projects', [], '{"name":"Préfixé","category":"Pro"}'));
+        $r = $kernel->handle(new Request('POST', '/actions/api/v1/projects', TestCredentials::authenticatedHeaders(), '{"name":"Préfixé","category":"Pro"}'));
         self::assertSame(201, $r->status, $r->body);
         self::assertSame('/actions/api/v1/projects/' . $this->json($r)['id'], $r->headers['Location']);
     }
 
     public function testDatabaseOutageGives503WithoutLeak(): void
     {
-        $config = new Config('test', '127.0.0.1', 1, 'secret_db', 'secret_user', 'secret_pwd', []);
+        $config = new Config(
+            'test',
+            '127.0.0.1',
+            1,
+            'secret_db',
+            'secret_user',
+            'secret_pwd',
+            [],
+            authBearerToken: TestCredentials::bearerToken(),
+            portalPasswordHash: TestCredentials::passwordHash(),
+            portalLoginRateLimitKey: TestCredentials::rateLimitKey(),
+        );
         foreach ([['GET', '/api/v1/projects', null], ['POST', '/api/v1/projects', '{"name":"X","category":"Pro"}'], ['DELETE', '/api/v1/projects/1', null]] as [$m, $path, $body]) {
             $r = $this->send($m, $path, $body, Bootstrap::kernel($config));
             self::assertSame(503, $r->status, "$m $path");
