@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Actions;
 
 use Actions\Application\Diagnostic;
+use Actions\Application\AgendaRepository;
+use Actions\Application\AgendaService;
 use Actions\Application\ProjectOverviewService;
 use Actions\Application\ProjectRepository;
 use Actions\Application\ProjectService;
@@ -99,6 +101,7 @@ final class Bootstrap
                 today: $today,
                 loginAttempts: new LoginAttemptLimiter($connect, $config->portalLoginRateLimitKey),
                 portalPasswordHash: $config->portalPasswordHash,
+                agenda: new AgendaService(new AgendaRepository($connect)),
             ),
             new RestAdapter(
                 $diagnostic,

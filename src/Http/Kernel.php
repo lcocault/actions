@@ -33,7 +33,7 @@ final class Kernel
         }
         $path = $request->path;
         if ($path === '/' || $path === '/login' || $path === '/logout'
-            || $path === '/tasks' || str_starts_with($path, '/tasks/') || $path === '/matrix'
+            || $path === '/tasks' || str_starts_with($path, '/tasks/') || $path === '/matrix' || $path === '/agenda'
             || $path === '/projects' || str_starts_with($path, '/projects/')) {
             return $this->portal->handle($request);
         }
