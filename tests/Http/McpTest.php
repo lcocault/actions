@@ -42,7 +42,7 @@ final class McpTest extends HttpTestCase
         self::assertSame('', $r->body);
     }
 
-    public function testToolsListExposesSixteenToolsInOrder(): void
+    public function testToolsListExposesSeventeenToolsInOrder(): void
     {
         $tools = $this->rpc('tools/list')['result']['tools'];
         self::assertSame(
@@ -50,6 +50,7 @@ final class McpTest extends HttpTestCase
                 'ping', 'create_task', 'get_task', 'list_tasks', 'update_task', 'delete_task',
                 'add_required_action', 'remove_required_action', 'change_task_status', 'schedule_task', 'unschedule_task', 'list_projects',
                 'upsert_reserved_slot', 'import_reserved_slots', 'delete_reserved_slot', 'list_reserved_slots',
+                'list_agenda',
             ],
             array_column($tools, 'name'),
         );

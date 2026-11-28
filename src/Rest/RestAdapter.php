@@ -26,6 +26,7 @@ final class RestAdapter
         private readonly array $allowedHosts = [],
         private readonly string $importBearerToken = '',
         private readonly ?ReservedSlotController $reservedSlots = null,
+        private readonly ?AgendaController $agenda = null,
     ) {
     }
 
@@ -76,6 +77,12 @@ final class RestAdapter
             }
 
             return Response::json(200, $this->diagnostic->health());
+        }
+
+        if ($path === '/api/v1/agenda') {
+            return $method === 'GET'
+                ? ($this->agenda ?? throw new \LogicException('Contrôleur de l’agenda absent.'))->list($request)
+                : self::methodNotAllowed('GET');
         }
 
         if ($path === '/api/v1/reserved-slots') {
