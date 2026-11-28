@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Actions\Portal;
 
 use Actions\Application\DatabaseUnavailable;
+use Actions\Application\AgendaService;
 use Actions\Application\DomainError;
 use Actions\Application\ProjectNotFound;
 use Actions\Application\ProjectOverviewService;
@@ -35,6 +36,7 @@ final class PortalAdapter
     private readonly Renderer $renderer;
     private readonly TaskPages $pages;
     private readonly ProjectPages $projectPages;
+    private readonly ?AgendaPages $agendaPages;
 
     /** @param list<string> $allowedHosts noms d'hôte en minuscules, sans port */
     public function __construct(
@@ -48,10 +50,12 @@ final class PortalAdapter
         ?\Closure $today = null,
         private readonly ?LoginAttemptLimiter $loginAttempts = null,
         private readonly string $portalPasswordHash = '',
+        ?AgendaService $agenda = null,
     ) {
         $this->renderer = new Renderer($view ?? new View(prefix: $basePath), $session);
         $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday());
         $this->projectPages = new ProjectPages($projects, $overview, $this->renderer);
+        $this->agendaPages = $agenda === null ? null : new AgendaPages($agenda, $this->renderer, $today ?? ProjectOverviewService::parisToday());
     }
 
     public function handle(Request $request): Response
@@ -130,6 +134,9 @@ final class PortalAdapter
         }
         if ($path === '/matrix') {
             return ['GET' => fn (): Response => $this->projectPages->globalMatrix()];
+        }
+        if ($path === '/agenda') {
+            return ['GET' => fn (): Response => $this->agendaPages?->show($request) ?? $this->renderer->error(503, 'Service indisponible', 'Service indisponible.')];
         }
         if ($path === '/projects/new') {
             return ['GET' => fn (): Response => $this->projectPages->newForm()];
