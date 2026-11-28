@@ -6,6 +6,8 @@ namespace Actions\Application;
 
 final class AgendaService
 {
+    public const MAX_PERIOD_DAYS = 31;
+
     public function __construct(private readonly AgendaRepository $repository)
     {
     }
@@ -32,6 +34,15 @@ final class AgendaService
                 throw new InvalidReservedSlot('datetime_invalid', $field, 'Date-heure hors limites.');
             }
         }
+        $latestEnd = (new \DateTimeImmutable($period['starts_at']))->modify('+' . self::MAX_PERIOD_DAYS . ' days');
+        if (new \DateTimeImmutable($period['ends_at']) > $latestEnd) {
+            throw new InvalidReservedSlot(
+                'period_too_long',
+                'ends_at',
+                'La période ne peut pas dépasser ' . self::MAX_PERIOD_DAYS . ' jours.',
+            );
+        }
+
         return $this->repository->findOverlapping($period);
     }
 }

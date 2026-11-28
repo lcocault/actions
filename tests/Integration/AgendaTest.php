@@ -9,8 +9,10 @@ use Actions\Application\AgendaService;
 use Actions\Application\InvalidReservedSlot;
 use Actions\Bootstrap;
 use Actions\Http\Request;
+use Actions\Http\Response;
 use Actions\Infrastructure\Config;
 use Actions\Tests\Support\ArraySession;
+use Actions\Tests\Support\TestCredentials;
 
 final class AgendaTest extends DbTestCase
 {
@@ -77,6 +79,7 @@ final class AgendaTest extends DbTestCase
 
     public function testStrictReadValidation(): void
     {
+        self::assertSame([], $this->agenda->list('2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z'));
         foreach ([
             ['2026-01-01T00:00:00', '2026-01-02T00:00:00Z', null],
             ["\0", '2026-01-02T00:00:00Z', null],
@@ -85,6 +88,7 @@ final class AgendaTest extends DbTestCase
             ['2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', []],
             ['0001-01-01T00:00:00+01:00', '0001-01-02T00:00:00Z', null],
             ['9999-12-30T00:00:00Z', '9999-12-31T23:59:59-01:00', null],
+            ['2026-01-01T00:00:00Z', '2026-02-01T00:00:00.000001Z', null],
         ] as $args) {
             try {
                 $this->agenda->list(...$args);
@@ -93,6 +97,61 @@ final class AgendaTest extends DbTestCase
                 self::assertTrue(true);
             }
         }
+    }
+
+    public function testRestAndMcpUseTheSameConsolidatedAgenda(): void
+    {
+        $this->task('Tâche planifiée', '2026-04-01T09:00:00Z', '2026-04-01T10:00:00Z');
+        $this->slot('Réunion', '2026-04-01T09:30:00Z', '2026-04-01T10:30:00Z');
+        $kernel = Bootstrap::kernel($this->config);
+        $period = ['starts_at' => '2026-04-01T09:00:00Z', 'ends_at' => '2026-04-01T11:00:00Z'];
+        $rest = $kernel->handle(new Request(
+            'GET',
+            '/api/v1/agenda',
+            TestCredentials::authenticatedHeaders(),
+            query: $period,
+        ));
+        self::assertSame(200, $rest->status, $rest->body);
+        $restItems = json_decode($rest->body, true, 32, JSON_THROW_ON_ERROR)['items'];
+        self::assertSame(['Tâche planifiée', 'Réunion'], array_column($restItems, 'title'));
+        self::assertTrue($restItems[1]['conflict']);
+
+        $mcpRequest = fn (array $arguments): Response => $kernel->handle(new Request(
+            'POST',
+            '/mcp',
+            TestCredentials::authenticatedHeaders(['content-type' => 'application/json']),
+            json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'tools/call',
+                'params' => ['name' => 'list_agenda', 'arguments' => $arguments],
+            ], JSON_THROW_ON_ERROR),
+        ));
+        $mcp = $mcpRequest($period);
+        self::assertSame(200, $mcp->status, $mcp->body);
+        $result = json_decode($mcp->body, true, 32, JSON_THROW_ON_ERROR)['result'];
+        self::assertFalse($result['isError']);
+        $mcpItems = json_decode($result['content'][0]['text'], true, 32, JSON_THROW_ON_ERROR)['items'];
+        self::assertSame($restItems, $mcpItems);
+
+        $filteredPeriod = $period + ['category' => 'Perso'];
+        $filteredRest = $kernel->handle(new Request(
+            'GET',
+            '/api/v1/agenda',
+            TestCredentials::authenticatedHeaders(),
+            query: $filteredPeriod,
+        ));
+        self::assertSame(200, $filteredRest->status, $filteredRest->body);
+        $filteredRestItems = json_decode($filteredRest->body, true, 32, JSON_THROW_ON_ERROR)['items'];
+        self::assertSame(['Réunion'], array_column($filteredRestItems, 'title'));
+        self::assertTrue($filteredRestItems[0]['conflict'], 'Le filtre de catégorie ne masque pas un conflit avec une tâche Pro.');
+        $filteredMcp = $mcpRequest($filteredPeriod);
+        $filteredResult = json_decode($filteredMcp->body, true, 32, JSON_THROW_ON_ERROR)['result'];
+        self::assertFalse($filteredResult['isError']);
+        self::assertSame(
+            $filteredRestItems,
+            json_decode($filteredResult['content'][0]['text'], true, 32, JSON_THROW_ON_ERROR)['items'],
+        );
     }
 
     public function testPortalDaysEscapingSignalsNavigationAndSecurity(): void

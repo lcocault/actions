@@ -22,6 +22,7 @@ use Actions\Portal\LoginAttemptLimiter;
 use Actions\Portal\NativeSession;
 use Actions\Portal\PortalAdapter;
 use Actions\Portal\Session;
+use Actions\Rest\AgendaController;
 use Actions\Rest\ProjectController;
 use Actions\Rest\ReservedSlotController;
 use Actions\Rest\RestAdapter;
@@ -89,6 +90,7 @@ final class Bootstrap
         $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
         $connect = self::connection($config);
         $reservedSlots = new ReservedSlotService(new ReservedSlotRepository($connect));
+        $agenda = new AgendaService(new AgendaRepository($connect));
 
         return new Kernel(
             new PortalAdapter(
@@ -101,7 +103,7 @@ final class Bootstrap
                 today: $today,
                 loginAttempts: new LoginAttemptLimiter($connect, $config->portalLoginRateLimitKey),
                 portalPasswordHash: $config->portalPasswordHash,
-                agenda: new AgendaService(new AgendaRepository($connect)),
+                agenda: $agenda,
             ),
             new RestAdapter(
                 $diagnostic,
@@ -111,6 +113,7 @@ final class Bootstrap
                 $config->restAllowedHosts,
                 $config->importBearerToken,
                 new ReservedSlotController($reservedSlots),
+                new AgendaController($agenda),
             ),
             new McpAdapter(
                 $diagnostic,
@@ -121,6 +124,7 @@ final class Bootstrap
                 $config->authBearerToken,
                 $config->importBearerToken,
                 $reservedSlots,
+                $agenda,
             ),
             $basePath,
         );

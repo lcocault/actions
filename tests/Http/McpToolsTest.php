@@ -68,6 +68,7 @@ final class McpToolsTest extends HttpTestCase
             'import_reserved_slots' => ['items'],
             'delete_reserved_slot' => ['source', 'external_id'],
             'list_reserved_slots' => ['starts_at', 'ends_at'],
+            'list_agenda' => ['starts_at', 'ends_at'],
         ];
         $tools = $this->tools();
         foreach ($expected as $name => $required) {
@@ -88,6 +89,18 @@ final class McpToolsTest extends HttpTestCase
             ['source', 'external_id', 'title', 'starts_at', 'ends_at', 'category'],
             $tools['import_reserved_slots']['inputSchema']['properties']['items']['items']['required'],
         );
+        self::assertSame(['starts_at', 'ends_at', 'category'], array_keys($tools['list_agenda']['inputSchema']['properties']));
+        self::assertSame(['type' => 'string', 'format' => 'date-time'], array_intersect_key(
+            $tools['list_agenda']['inputSchema']['properties']['starts_at'],
+            ['type' => true, 'format' => true],
+        ));
+        self::assertSame(['type' => 'string', 'enum' => ['Pro', 'Perso']], array_intersect_key(
+            $tools['list_agenda']['inputSchema']['properties']['category'],
+            ['type' => true, 'enum' => true],
+        ));
+        self::assertStringContainsString('31 jours', $tools['list_agenda']['description']);
+        self::assertStringContainsString('schedule_overdue', $tools['list_agenda']['description']);
+        self::assertStringContainsString('conflict', $tools['list_agenda']['description']);
     }
 
     public function testSchemaEnumerationsAreTheDomainOnes(): void

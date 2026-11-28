@@ -7,6 +7,7 @@ namespace Actions\Mcp;
 use Actions\Application\DatabaseUnavailable;
 use Actions\Application\Diagnostic;
 use Actions\Application\DomainError;
+use Actions\Application\AgendaService;
 use Actions\Application\ProjectService;
 use Actions\Application\ReservedSlotService;
 use Actions\Application\TaskService;
@@ -27,6 +28,7 @@ final class McpAdapter
 
     private readonly TaskTools $tools;
     private readonly ?ReservedSlotTools $reservedSlotTools;
+    private readonly ?AgendaTools $agendaTools;
 
     /**
      * @param list<string> $allowedOrigins
@@ -41,9 +43,11 @@ final class McpAdapter
         private readonly string $bearerToken = '',
         private readonly string $importBearerToken = '',
         ?ReservedSlotService $reservedSlots = null,
+        ?AgendaService $agenda = null,
     ) {
         $this->tools = new TaskTools($tasks, $projects);
         $this->reservedSlotTools = $reservedSlots === null ? null : new ReservedSlotTools($reservedSlots);
+        $this->agendaTools = $agenda === null ? null : new AgendaTools($agenda);
     }
 
     public function handle(Request $request): Response
@@ -142,7 +146,8 @@ final class McpAdapter
     private function callTool(int|string $id, \stdClass $params): Response
     {
         $name = $params->name ?? null;
-        if (!is_string($name) || ($name !== 'ping' && !$this->tools->has($name) && !($this->reservedSlotTools?->has($name) ?? false))) {
+        if (!is_string($name) || ($name !== 'ping' && !$this->tools->has($name)
+            && !($this->reservedSlotTools?->has($name) ?? false) && !($this->agendaTools?->has($name) ?? false))) {
             return $this->rpcError($id, -32602, 'Outil inconnu.');
         }
         $arguments = property_exists($params, 'arguments') ? $params->arguments : new \stdClass();
@@ -162,9 +167,11 @@ final class McpAdapter
             if ($name === 'import_reserved_slots' && property_exists($arguments, 'items') && !is_array($arguments->items)) {
                 $args['items'] = $arguments->items;
             }
-            $value = $this->reservedSlotTools?->has($name)
-                ? $this->reservedSlotTools->call($name, $args)
-                : $this->tools->call($name, $args);
+            $value = $this->agendaTools?->has($name)
+                ? $this->agendaTools->call($name, $args)
+                : ($this->reservedSlotTools?->has($name)
+                    ? $this->reservedSlotTools->call($name, $args)
+                    : $this->tools->call($name, $args));
 
             return $this->toolResult($id, $value, false);
         } catch (DomainError $e) {
@@ -192,7 +199,7 @@ final class McpAdapter
             'name' => 'ping',
             'description' => 'Diagnostic : renvoie un résultat fixe.',
             'inputSchema' => ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false],
-        ], ...$this->tools->definitions(), ...($this->reservedSlotTools?->definitions() ?? [])];
+        ], ...$this->tools->definitions(), ...($this->reservedSlotTools?->definitions() ?? []), ...($this->agendaTools?->definitions() ?? [])];
     }
 
     private function importTokenMayCall(string $method, mixed $params): bool
