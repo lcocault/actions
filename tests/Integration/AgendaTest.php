@@ -178,4 +178,33 @@ final class AgendaTest extends DbTestCase
             self::assertStringContainsString('Réunion', $response->body);
         }
     }
+
+    public function testNonIsoDateStyleKeepsUtcMicrosecondsAndChronologicalOrdering(): void
+    {
+        $this->task('Avant', '2026-03-31T23:59:59.999999Z', '2026-04-01T00:00:00.000001Z');
+        $this->slot('Même instant', '2026-04-01T00:00:00.000001Z', '2026-04-01T00:00:00.123456Z');
+        $this->task('Même instant tâche', '2026-04-01T00:00:00.000001Z', '2026-04-01T00:00:00.654321Z');
+        $this->pdo->exec("SET DateStyle TO 'SQL, DMY'");
+        $this->pdo->exec("SET TIME ZONE 'Pacific/Auckland'");
+        try {
+            self::assertSame('SQL, DMY', $this->pdo->query('SHOW DateStyle')->fetchColumn());
+            $items = $this->agenda->list('2026-03-31T23:00:00Z', '2026-04-01T01:00:00Z');
+            self::assertSame(['Avant', 'Même instant', 'Même instant tâche'], array_column($items, 'title'));
+            self::assertSame(['task', 'reserved_slot', 'task'], array_column($items, 'type'));
+            self::assertSame([
+                '2026-03-31T23:59:59.999999Z',
+                '2026-04-01T00:00:00.000001Z',
+                '2026-04-01T00:00:00.000001Z',
+            ], array_column($items, 'starts_at'));
+            self::assertSame([
+                '2026-04-01T00:00:00.000001Z',
+                '2026-04-01T00:00:00.123456Z',
+                '2026-04-01T00:00:00.654321Z',
+            ], array_column($items, 'ends_at'));
+            self::assertTrue($items[1]['conflict']);
+        } finally {
+            $this->pdo->exec('RESET DateStyle');
+            $this->pdo->exec('RESET TIME ZONE');
+        }
+    }
 }

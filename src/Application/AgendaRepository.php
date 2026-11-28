@@ -23,7 +23,11 @@ final class AgendaRepository extends PdoRepository
             $params['slot_category'] = $period['category'];
         }
         $rows = $this->run(
-            "SELECT 'task' AS type, t.id, t.title, p.category, t.scheduled_start_at AS starts_at,"
+            "SELECT events.type, events.id, events.title, events.category,"
+            . " to_char(events.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS starts_at,"
+            . " to_char(events.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS ends_at,"
+            . ' events.schedule_overdue, events.conflict FROM ('
+            . "SELECT 'task' AS type, t.id, t.title, p.category, t.scheduled_start_at AS starts_at,"
             . " t.scheduled_end_at AS ends_at, (t.scheduled_end_at <= now()) AS schedule_overdue, false AS conflict"
             . " FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.status = 'scheduled'"
             . ' AND t.scheduled_start_at < CAST(:task_end AS timestamptz) AND t.scheduled_end_at > CAST(:task_start AS timestamptz)'
@@ -33,17 +37,16 @@ final class AgendaRepository extends PdoRepository
             . ' AND t.scheduled_start_at < s.ends_at AND t.scheduled_end_at > s.starts_at)'
             . ' FROM reserved_slots s WHERE s.starts_at < CAST(:slot_end AS timestamptz)'
             . ' AND s.ends_at > CAST(:slot_start AS timestamptz)' . $categorySlot
-            . ' ORDER BY starts_at, type, id',
+            . ') AS events ORDER BY events.starts_at, events.type, events.id',
             $params,
         )->fetchAll();
 
-        $utc = new \DateTimeZone('UTC');
-        return array_map(static function (array $row) use ($utc): array {
+        return array_map(static function (array $row): array {
             $item = [
                 'type' => (string) $row['type'], 'id' => (int) $row['id'], 'title' => (string) $row['title'],
                 'category' => (string) $row['category'],
-                'starts_at' => (new \DateTimeImmutable($row['starts_at']))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
-                'ends_at' => (new \DateTimeImmutable($row['ends_at']))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
+                'starts_at' => (string) $row['starts_at'],
+                'ends_at' => (string) $row['ends_at'],
             ];
             $field = $item['type'] === 'task' ? 'schedule_overdue' : 'conflict';
             $item[$field] = in_array($row[$field], [true, 't', '1', 1], true);
