@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Actions\Tests\Unit;
 
 use Actions\Portal\View;
+use Actions\Portal\Renderer;
+use Actions\Tests\Support\ArraySession;
 use PHPUnit\Framework\TestCase;
 
 /** Garde d'échappement : toute sortie d'un gabarit passe par `$e(...)` ou `$url(...)` (ou un partiel/contenu de mise en page). */
@@ -59,6 +61,60 @@ final class PortalViewsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         View::escape(['x']);
+    }
+
+    public function testCharterPartialsKeepTextLabelsAndDateSignals(): void
+    {
+        $view = new View();
+
+        self::assertStringContainsString('category-pro', $view->render('category_badge', ['category' => 'Pro']));
+        self::assertStringContainsString(' Pro</span>', $view->render('category_badge', ['category' => 'Pro']));
+        self::assertStringContainsString(' Perso</span>', $view->render('category_badge', ['category' => 'Perso']));
+        self::assertStringContainsString('priority-2', $view->render('importance_badge', ['importance' => 'Majeure']));
+        self::assertStringContainsString('Majeure', $view->render('importance_badge', ['importance' => 'Majeure']));
+        self::assertStringContainsString('due-date-overdue', $view->render('due_date', ['date' => '2026-11-27', 'today' => '2026-11-28']));
+        self::assertStringContainsString('En retard', $view->render('due_date', ['date' => '2026-11-27', 'today' => '2026-11-28']));
+        self::assertStringContainsString('due-date-today', $view->render('due_date', ['date' => '2026-11-28', 'today' => '2026-11-28']));
+        self::assertStringContainsString('Aujourd’hui', $view->render('due_date', ['date' => '2026-11-28', 'today' => '2026-11-28']));
+        self::assertStringNotContainsString('due-date-', $view->render('due_date', ['date' => '2026-11-29', 'today' => '2026-11-28']));
+    }
+
+    public function testPortalColorsAreDefinedAsRootTokens(): void
+    {
+        $css = (string) file_get_contents(__DIR__ . '/../../public/assets/portal.css');
+        self::assertSame(1, preg_match('/^:root \{.*?^\}/ms', $css, $root));
+        self::assertStringContainsString('--color-status-scheduled-background: #EAF1FE', $root[0]);
+        self::assertStringContainsString('--color-status-todo-text: #4B5563', $root[0]);
+        self::assertStringContainsString('.status-scheduled { background: var(--color-status-scheduled-background)', $css);
+        self::assertStringContainsString('.category-pro { background: var(--color-category-pro-background)', $css);
+        self::assertStringContainsString('.col-project a { overflow-wrap: normal; word-break: normal; }', $css);
+        self::assertSame(0, preg_match('/#[\da-f]{3,8}\b/i', preg_replace('/^:root \{.*?^\}\R?/ms', '', $css)));
+    }
+
+    public function testRendererMarksTheCurrentNavigationSection(): void
+    {
+        $overview = [
+            'today' => '2026-11-28',
+            'matrix' => ['columns' => [], 'rows' => []],
+            'outside' => ['done' => ['count' => 0], 'no_due_date' => ['count' => 0]],
+        ];
+        $pages = [
+            ['task_list', [
+                'tasks' => [], 'filters' => ['status' => '', 'category' => '', 'project' => '', 'importance' => '', 'urgency' => '', 'no_due_date' => false, 'hide_done' => false],
+                'statuses' => [], 'isFiltered' => false, 'today' => '2026-11-28', 'urgencies' => [], 'projects' => [], 'projectIds' => [], 'importances' => [],
+            ], 'Tâches'],
+            ['agenda', [
+                'week' => '2026-W48', 'start' => '', 'last' => '', 'previous' => null, 'current' => '2026-W48', 'next' => null, 'empty' => true, 'days' => [],
+            ], 'Agenda'],
+            ['project_list', ['projects' => []], 'Projets'],
+            ['global_matrix', ['overview' => $overview], 'Matrice globale'],
+        ];
+        $renderer = new Renderer(new View(), new ArraySession(false));
+
+        foreach ($pages as [$template, $vars, $label]) {
+            $page = $renderer->page(200, 'Test', $template, $vars);
+            self::assertStringContainsString('aria-current="page">' . $label . '</a>', $page->body, $template);
+        }
     }
 
     /** @return list<string> */

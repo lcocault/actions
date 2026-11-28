@@ -69,6 +69,16 @@ final class Labels
         return self::STATUS;
     }
 
+    public static function importanceLevel(string $importance): int
+    {
+        return match ($importance) {
+            'Mineure' => 1,
+            'Majeure' => 2,
+            'Critique' => 3,
+            default => 0,
+        };
+    }
+
     /** @return array<string,string> code => libellé de saisie */
     public static function formUnits(): array
     {

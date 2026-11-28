@@ -18,7 +18,7 @@ $scope = $project === null ? 'de tous les projets' : 'du projet';
     <tbody>
 <?php foreach ($overview['matrix']['rows'] as $row): ?>
       <tr>
-        <th scope="row"><?= $e($row['importance']) ?></th>
+        <th scope="row"><?= $render('importance_badge', ['importance' => $row['importance']]) ?></th>
 <?php foreach ($overview['matrix']['columns'] as $column): ?>
 <?php $cell = $row['cells'][$column]; $count = $cell['count']; $effort = $cell['estimated_minutes']; ?>
 <?php $what = \Actions\Portal\Labels::actionWord($count) . ', importance ' . $row['importance'] . ', échéance ' . \Actions\Portal\Labels::urgencyLower($column); ?>

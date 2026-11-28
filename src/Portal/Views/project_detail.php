@@ -14,7 +14,7 @@ $none = $summary['total'] === 0;
 
 <dl>
   <dt>Catégorie</dt>
-  <dd><?= $e($project['category']) ?></dd>
+  <dd><?= $render('category_badge', ['category' => $project['category']]) ?></dd>
   <dt>Situation au</dt>
   <dd><?= $e(\Actions\Portal\Labels::date($overview['today'])) ?></dd>
 </dl>
@@ -31,7 +31,7 @@ $none = $summary['total'] === 0;
     </thead>
     <tbody>
 <?php foreach (\Actions\Portal\Labels::statuses() as $code => $label): ?>
-      <tr><th scope="row"><?= $e($label) ?></th><td><?= $e($summary[$code]) ?></td></tr>
+      <tr><th scope="row"><span class="status status-<?= $e($code) ?>"><?= $e($label) ?></span></th><td><?= $e($summary[$code]) ?></td></tr>
 <?php endforeach; ?>
       <tr><th scope="row">Total</th><td><?= $e($summary['total']) ?></td></tr>
     </tbody>

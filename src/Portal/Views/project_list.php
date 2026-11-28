@@ -21,7 +21,7 @@
 <?php foreach ($projects as $project): ?>
     <tr>
       <td><a href="<?= $url('/projects/' . $project['id']) ?>"><?= $e($project['name']) ?></a></td>
-      <td><?= $e($project['category']) ?></td>
+      <td><?= $render('category_badge', ['category' => $project['category']]) ?></td>
       <td><?= $e($project['task_count']) ?></td>
       <td>
         <a href="<?= $url('/projects/' . $project['id'] . '/edit') ?>">Modifier<span class="visually-hidden"> le projet <?= $e($project['name']) ?></span></a>

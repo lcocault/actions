@@ -32,9 +32,15 @@ final class ProjectOverviewScheduledTest extends TestCase
         self::assertSame(1, $overview['outside']['done']['count']);
         $overview += ['project' => ['id' => 1, 'name' => 'Projet', 'category' => 'Pro'], 'today' => '2026-10-18'];
         $html = (new View())->render('project_detail', ['overview' => $overview]);
-        foreach (['À faire' => 1, 'Planifiée' => 2, 'En cours' => 1, 'Terminée' => 1, 'Total' => 5] as $label => $count) {
-            self::assertStringContainsString('<th scope="row">' . $label . '</th><td>' . $count . '</td>', $html);
+        foreach ([
+            'todo' => ['À faire', 1],
+            'scheduled' => ['Planifiée', 2],
+            'in_progress' => ['En cours', 1],
+            'done' => ['Terminée', 1],
+        ] as $status => [$label, $count]) {
+            self::assertStringContainsString('<th scope="row"><span class="status status-' . $status . '">' . $label . '</span></th><td>' . $count . '</td>', $html);
         }
+        self::assertStringContainsString('<th scope="row">Total</th><td>5</td>', $html);
         self::assertStringContainsString('Actions non terminées ayant une date butée', $html);
     }
 

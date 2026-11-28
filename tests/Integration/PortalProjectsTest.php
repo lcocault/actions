@@ -100,12 +100,13 @@ final class PortalProjectsTest extends DbTestCase
         $this->assertHtml($r, 200);
         self::assertStringContainsString('<title>Projets — Actions</title>', $r->body);
         self::assertStringContainsString('href="/projects"', $r->body, 'lien de navigation');
+        self::assertStringContainsString('aria-current="page">Projets</a>', $r->body);
         $text = self::text($r->body);
         foreach (['Divers Pro', 'Divers Perso', 'MS-HR', 'Jardin/Maison', 'OPF', 'Erendil', 'Nouveau projet'] as $name) {
             self::assertStringContainsString($name, $text);
         }
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td>Perso</td>\s*<td>2</td>#', $r->body);
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td>Pro</td>\s*<td>0</td>#', $r->body);
+        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td><span class="category-badge category-perso">.*?Perso\s*</span></td>\s*<td>2</td>#s', $r->body);
+        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td><span class="category-badge category-pro">.*?Pro\s*</span></td>\s*<td>0</td>#s', $r->body);
     }
 
     // ----- Création -----
@@ -395,8 +396,8 @@ final class PortalProjectsTest extends DbTestCase
             self::assertMatchesRegularExpression('#<th scope="row">' . $label . '</th><td>' . $n . '</td>#', $page, $label);
         }
         $this->tasks->changeStatus($a['id'], 'in_progress');
-        self::assertMatchesRegularExpression('#<th scope="row">À faire</th><td>0</td>#', $this->get('/projects/' . $id)->body);
-        self::assertMatchesRegularExpression('#<th scope="row">En cours</th><td>2</td>#', $this->get('/projects/' . $id)->body);
+        self::assertMatchesRegularExpression('#<th scope="row"><span class="status status-todo">À faire</span></th><td>0</td>#', $this->get('/projects/' . $id)->body);
+        self::assertMatchesRegularExpression('#<th scope="row"><span class="status status-in_progress">En cours</span></th><td>2</td>#', $this->get('/projects/' . $id)->body);
     }
 
     public function testSummaryShowsScheduledTasksForTheProject(): void
@@ -462,7 +463,7 @@ final class PortalProjectsTest extends DbTestCase
         $this->assertHtml($r, 200);
         self::assertStringContainsString('<h1>Matrice globale d\'Eisenhower</h1>', $r->body);
         self::assertStringContainsString('Actions de tous les projets, Pro et Perso.', $r->body);
-        self::assertStringContainsString('<a href="/matrix">Matrice globale</a>', $r->body);
+        self::assertStringContainsString('aria-current="page">Matrice globale</a>', $r->body);
         self::assertMatchesRegularExpression('#<a href="/tasks\?importance=Critique&amp;urgency=week">2<span class="visually-hidden">#', $r->body);
         self::assertStringContainsString('href="/tasks?status=done"', $r->body);
         self::assertStringContainsString('href="/tasks?no_due_date=1"', $r->body);

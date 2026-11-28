@@ -10,13 +10,13 @@
   <h2 id="h-infos">Informations</h2>
   <dl>
     <dt>Catégorie</dt>
-    <dd><?= $e($task['category']) ?> (selon le projet)</dd>
+    <dd><?= $render('category_badge', ['category' => $task['category']]) ?> (selon le projet)</dd>
     <dt>Projet</dt>
     <dd><?php if ($projectId !== null): ?><a href="<?= $url('/projects/' . $projectId) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></dd>
     <dt>Importance</dt>
-    <dd><?= $e($task['importance']) ?></dd>
+    <dd><?= $render('importance_badge', ['importance' => $task['importance']]) ?></dd>
     <dt>Date butée</dt>
-    <dd><?= $e($task['due_date'] === null ? 'Aucune' : \Actions\Portal\Labels::date($task['due_date'])) ?></dd>
+    <dd><?php if ($task['due_date'] === null): ?>Aucune<?php else: ?><?= $render('due_date', ['date' => $task['due_date'], 'today' => $today]) ?><?php endif; ?></dd>
     <dt>Périodicité</dt>
     <dd><?= $e($task['recurrence'] === null ? 'Aucune' : \Actions\Portal\Labels::recurrence($task['recurrence'])) ?></dd>
     <dt>Durée estimée</dt>
