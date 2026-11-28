@@ -209,6 +209,9 @@ final class PortalTasksTest extends DbTestCase
             self::assertStringNotContainsString('http://', $body, $path);
             self::assertStringNotContainsString('https://', $body, $path);
             self::assertStringContainsString('<link rel="stylesheet" href="/assets/portal.css">', $body);
+            if ($path !== '/tasks/999') {
+                self::assertStringContainsString('aria-current="page">Tâches</a>', $body, $path);
+            }
         }
         self::assertSame($titles, array_values(array_unique($titles)), 'titres de page distincts');
         self::assertFileExists(__DIR__ . '/../../public/assets/portal.css');

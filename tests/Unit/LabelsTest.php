@@ -21,6 +21,14 @@ final class LabelsTest extends TestCase
         self::assertSame('Terminer', Labels::transition('scheduled', 'done'));
     }
 
+    public function testImportanceLevels(): void
+    {
+        self::assertSame(1, Labels::importanceLevel('Mineure'));
+        self::assertSame(2, Labels::importanceLevel('Majeure'));
+        self::assertSame(3, Labels::importanceLevel('Critique'));
+        self::assertSame(0, Labels::importanceLevel('inconnue'));
+    }
+
     public function testRecurrence(): void
     {
         self::assertSame('', Labels::recurrence(null));

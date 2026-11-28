@@ -87,7 +87,7 @@
     <tr>
       <th scope="col">Titre</th>
       <th scope="col" class="col-extra">Catégorie (selon le projet)</th>
-      <th scope="col" class="col-extra">Projet</th>
+      <th scope="col" class="col-extra col-project">Projet</th>
       <th scope="col" class="col-extra">Importance</th>
       <th scope="col" class="col-extra">État</th>
       <th scope="col" class="col-extra">Date butée</th>
@@ -104,11 +104,11 @@
         <br><span>Du <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_start_at'])) ?> au <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_end_at'])) ?></span>
 <?php endif; ?>
       </td>
-      <td class="col-extra"><?= $e($task['category']) ?></td>
-      <td class="col-extra"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></td>
-      <td class="col-extra"><?= $e($task['importance']) ?></td>
+      <td class="col-extra"><?= $render('category_badge', ['category' => $task['category']]) ?></td>
+      <td class="col-extra col-project"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></td>
+      <td class="col-extra"><?= $render('importance_badge', ['importance' => $task['importance']]) ?></td>
       <td class="col-extra"><span class="status status-<?= $e($task['status']) ?>"><?= $e(\Actions\Portal\Labels::status($task['status'])) ?></span></td>
-      <td class="col-extra"><?= $e(\Actions\Portal\Labels::date($task['due_date'])) ?></td>
+      <td class="col-extra"><?php if ($task['due_date'] !== null): ?><?= $render('due_date', ['date' => $task['due_date'], 'today' => $today]) ?><?php endif; ?></td>
       <td class="col-extra"><?= $e(\Actions\Portal\Labels::recurrence($task['recurrence'])) ?></td>
     </tr>
 <?php endforeach; ?>

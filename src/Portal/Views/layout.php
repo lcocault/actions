@@ -11,12 +11,12 @@
 <header class="site">
   <a class="brand" href="<?= $url('/tasks') ?>">Actions</a>
   <nav aria-label="Navigation principale">
-    <a href="<?= $url('/tasks') ?>">Tâches</a>
-    <a href="<?= $url('/agenda') ?>">Agenda</a>
+    <a href="<?= $url('/tasks') ?>"<?php if ($activeNavigation === 'tasks'): ?> aria-current="page"<?php endif; ?>>Tâches</a>
+    <a href="<?= $url('/agenda') ?>"<?php if ($activeNavigation === 'agenda'): ?> aria-current="page"<?php endif; ?>>Agenda</a>
     <a href="<?= $url('/tasks', ['status' => 'in_progress']) ?>">Tâches en cours</a>
     <a href="<?= $url('/tasks/new') ?>">Nouvelle tâche</a>
-    <a href="<?= $url('/projects') ?>">Projets</a>
-    <a href="<?= $url('/matrix') ?>">Matrice globale</a>
+    <a href="<?= $url('/projects') ?>"<?php if ($activeNavigation === 'projects'): ?> aria-current="page"<?php endif; ?>>Projets</a>
+    <a href="<?= $url('/matrix') ?>"<?php if ($activeNavigation === 'matrix'): ?> aria-current="page"<?php endif; ?>>Matrice globale</a>
 <?php if ($authenticated): ?>
     <form method="post" action="<?= $url('/logout') ?>">
       <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

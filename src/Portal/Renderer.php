@@ -20,11 +20,19 @@ final class Renderer
     {
         $content = $this->view->render($template, $vars);
         $authenticated = $this->session->isAuthenticated();
+        $activeNavigation = match (true) {
+            $template === 'agenda' => 'agenda',
+            $template === 'global_matrix' => 'matrix',
+            str_starts_with($template, 'task_') => 'tasks',
+            str_starts_with($template, 'project_') => 'projects',
+            default => '',
+        };
         $html = $this->view->render('layout', [
             'title' => $title,
             'flash' => $this->session->pullFlash(),
             'csrf' => $authenticated ? $this->csrf() : '',
             'authenticated' => $authenticated,
+            'activeNavigation' => $activeNavigation,
             'content' => $content,
         ]);
 

@@ -146,6 +146,7 @@ final class TaskPages
 
         return $this->renderer->page($status, $task['title'], 'task_detail', [
             'task' => $task,
+            'today' => ($this->today)(),
             'projectId' => array_column($this->projects->list(), 'id', 'name')[$task['project']] ?? null,
             'statusById' => $statusById,
             'candidates' => $all,

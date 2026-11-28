@@ -163,12 +163,14 @@ final class AgendaTest extends DbTestCase
         $get = fn (array $query = []) => $kernel->handle(new Request('GET', '/app/agenda', ['host' => 'localhost'], query: $query));
         $page = $get(['semaine' => '2020-W02']);
         self::assertSame(200, $page->status);
+        self::assertStringContainsString('aria-current="page">Agenda</a>', $page->body);
         self::assertStringContainsString('Semaine précédente', $page->body);
         self::assertStringContainsString('/app/agenda?semaine=2020-W01', $page->body);
         self::assertStringContainsString('/app/agenda?semaine=2020-W03', $page->body);
         self::assertStringContainsString('/app/agenda?semaine=2020-W02">Aujourd', $page->body);
-        self::assertStringContainsString(' — Pro — ', $page->body);
-        self::assertStringContainsString(' — Perso — ', $page->body);
+        self::assertStringContainsString('category-pro', $page->body);
+        self::assertStringContainsString('category-perso', $page->body);
+        self::assertStringContainsString('status-scheduled">Planifiée</span>', $page->body);
         self::assertStringContainsString('/app/tasks/' . $id, $page->body);
         self::assertSame(2, substr_count($page->body, '&lt;script&gt;tâche&lt;/script&gt;'));
         self::assertSame(2, substr_count($page->body, '&lt;script&gt;réunion&lt;/script&gt;'));
