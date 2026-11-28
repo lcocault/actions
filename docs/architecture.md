@@ -1622,3 +1622,11 @@ Tranche A : tout ce qui est « proposé » dans « Couche commune des tâches »
 **Validé par la demande de l’issue #13** (elle étend le périmètre auparavant exclu dans le backlog). Le portail ajoute `GET /matrix`, accessible depuis la navigation principale. Il reprend la grille et le traitement « hors matrice » des vues projet, mais agrège toutes les tâches, sans filtre de projet, donc les catégories Pro et Perso. Les liens de cellule et de « hors matrice » ouvrent les listes globales correspondantes. Les vues projet restent disponibles et inchangées.
 
 Le calcul reste dans `ProjectOverviewService` et utilise le même classement, le même jour de référence Europe/Paris et les mêmes règles pour les tâches terminées ou sans date. REST, MCP, schéma, données et dépendances ne changent pas; aucune migration.
+
+## Agenda et authentification — issue #16, 2026-11-28
+
+La note [Conception de l’agenda et de l’authentification](agenda-design.md) consigne les mécanismes réellement présents et les choix proposés pour les issues #17 à #23. Les décisions de fonctionnement expressément données dans l’issue #16 y sont distinguées des propositions à valider; elles ne sont pas encore implémentées.
+
+**Ordre proposé :** #16 cadrage, #17 authentification, #18 créneaux réservés et couche commune, puis #19 interfaces des créneaux et #20 planification (parallélisables après #17/#18), enfin #21 portail de planification, #22 vue agenda et #23 lecture consolidée selon leurs dépendances. Corriger les dépendances de #20 et #23 pour qu’elles incluent #17, prérequis de toute exposition REST/MCP. Les demandes de migrations « réversibles » de #18 et #20 sont en contradiction avec la politique validée (migrations versionnées en avant, sans « down »); utiliser une migration additive ultérieure ou une sauvegarde/restauration autorisée.
+
+Tous ces éléments d’architecture sont **proposés** jusqu’à validation de l’utilisateur. Aucun code applicatif ni migration n’est modifié par la présente note.
