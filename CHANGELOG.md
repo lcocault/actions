@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 2026-11-29
+
+- Charte violet/mauve (#34) : palette centralisée, signaux conservant leurs libellés, bandeau contrasté et double anneau de focus sur fond sombre; bordure claire du bouton de déconnexion, champs `password` et `datetime-local` stylés. Valeurs, usages et contrastes dans `docs/charte-graphique.md`; aucun état métier, migration ou dépendance ajouté.
+- Vérifications : PHPUnit système 8.5.57 avec chargeur local provisoire, `PortalPaletteTest` 2 tests / 164 assertions et `PortalViewsTest` 7 / 63; syntaxe PHP et `git diff --check`. Chromium headless 157 : styles calculés sur page HTML synthétique à 780 et 360 px, notamment focus du bandeau, liens de messages et champs mobiles. Non vérifiés : PHPUnit 12, suite complète, parcours fonctionnels sur les pages réelles et autres navigateurs, lecteur d’écran et AlwaysData.
+
 ## 2026-11-28
 
 - Charte graphique du portail (#30) : tokens CSS centralisés, badges de statut/catégorie, indicateurs d’importance, signalement des échéances, navigation courante et retours à la ligne du projet; documentation des usages et contrastes dans `docs/charte-graphique.md`. Aucune migration ni dépendance.

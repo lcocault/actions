@@ -83,8 +83,8 @@ final class PortalViewsTest extends TestCase
     {
         $css = (string) file_get_contents(__DIR__ . '/../../public/assets/portal.css');
         self::assertSame(1, preg_match('/^:root \{.*?^\}/ms', $css, $root));
-        self::assertStringContainsString('--color-status-scheduled-background: #EAF1FE', $root[0]);
-        self::assertStringContainsString('--color-status-todo-text: #4B5563', $root[0]);
+        self::assertStringContainsString('--color-status-scheduled-background: #DDF3F1', $root[0]);
+        self::assertStringContainsString('--color-status-todo-text: #4E4560', $root[0]);
         self::assertStringContainsString('.status-scheduled { background: var(--color-status-scheduled-background)', $css);
         self::assertStringContainsString('.category-pro { background: var(--color-category-pro-background)', $css);
         self::assertStringContainsString('.col-project a { overflow-wrap: normal; word-break: normal; }', $css);
