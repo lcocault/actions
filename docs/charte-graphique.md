@@ -1,6 +1,6 @@
 # Charte graphique du portail
 
-**Validé** : palette et critères de l’issue #34. **Existant** : application dans `public/assets/portal.css` aux listes, détails, formulaires, projets, matrices, agenda et connexion, sans changement de structure ni de comportement.
+**Validé** : palette et critères de l’issue #34, icônes et info-bulles de l’issue #35. **Existant** : application dans `public/assets/portal.css` aux listes, détails, formulaires, projets, matrices, agenda et connexion, sans changement de comportement.
 
 ## Couleurs et usages
 
@@ -35,13 +35,21 @@ La police de corps utilise la pile système; taille de base `1rem`, interligne `
 
 ## Règles d’usage
 
-- **Statut** : badge accompagné de son libellé visible; pas de signal par la seule couleur.
+- **Statut** : dans la liste des tâches, pastille à icône distincte par état; son nom complet est accessible et disponible en info-bulle. Ailleurs le libellé visible est conservé; pas de signal par la seule couleur.
 - **Importance** : une, deux ou trois barres pour Mineure, Majeure et Critique, avec libellé visible; les barres sont décoratives.
 - **Date butée** : « En retard » avant le jour courant, « Aujourd’hui » le jour même; comparaison selon le jour `Europe/Paris` fourni par le portail.
-- **Catégorie** : pictogramme décoratif et libellé Pro ou Perso; catégorie héritée du projet. Les mêmes badges servent dans l’agenda.
+- **Catégorie** : pastille à icône dans les listes de tâches et projets, avec nom complet accessible et info-bulle. Ailleurs, notamment dans l’agenda, pictogramme décoratif et libellé Pro ou Perso visibles; catégorie héritée du projet.
 - **Navigation** : page courante signalée par `aria-current="page"` et un anneau blanc intérieur de 2 px, même au survol ou au focus; le survol seul change le fond et le texte mais ne reçoit pas cet anneau. Les liens de navigation restent sans soulignement, ceux du contenu restent soulignés. Le bouton de déconnexion conserve son fond accent et reçoit une bordure blanche sur le bandeau sombre.
 - **Projet** : la colonne conserve les retours à la ligne entre mots, sans couper les mots.
 - **Focus** : sur les surfaces claires, contour magenta de 3 px décalé de 2 px. Dans le bandeau et sur le lien d’évitement, anneau magenta intérieur de 3 px et contour blanc externe de 3 px, y compris pour Déconnexion. Le lien d’évitement apparaît à 8 px des bords au focus pour ne pas couper son indicateur. Le blanc adjacent au bandeau garantit le contraste là où le magenta seul ne suffit pas.
+
+## Icônes et info-bulles
+
+- Actions compactes : crayon Modifier, corbeille Supprimer, triangle Démarrer, coche Terminer, calendrier Planifier/Replanifier, flèche circulaire Remettre à faire/Rouvrir. Les confirmations « Supprimer définitivement » et « Rouvrir quand même » gardent leur libellé accessible et leur formulaire; Supprimer garde le fond danger. Les noms accessibles des actions de la liste des projets conservent le nom du projet.
+- Pastilles : cercle avec tiret À faire, calendrier Planifiée, horloge En cours, coche Terminée; mallette Pro, maison Perso. Les pastilles non interactives sont focalisables pour afficher leur libellé au clavier.
+- Les SVG sont décoratifs (`aria-hidden`); les libellés complets sont fournis par `aria-label`. Au survol ou au focus clavier, une info-bulle CSS reprend le libellé; elle est placée dans la fenêtre et sa largeur est limitée pour éviter la coupure aux bords. Chaque cible mesure au moins 2,75 rem de côté. Aucun JavaScript n’est nécessaire. Les nombres de la matrice restent des liens de navigation, pas des boutons d’action.
+- `src/Portal/Views/icon.php` contient les dessins SVG originaux du projet, intégrés directement dans le HTML et mis à disposition sous **CC0 1.0 Universal**; le texte de la licence figure dans `public/assets/ICONS-LICENSE.txt`. Aucun chargement de sprite, CDN, police d’icônes ni compilation.
+- **Limites** : l’info-bulle fixe n’est pas elle-même survolable ni refermable avec Échap; au tactile, il n’est pas garanti de pouvoir la consulter avant l’activation. Les noms accessibles restent disponibles. La politique de sécurité actuelle interdit les scripts; une amélioration progressive nécessiterait de réexaminer cette politique et de préserver l’activation sans JavaScript.
 
 ## Contrastes
 

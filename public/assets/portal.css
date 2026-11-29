@@ -121,7 +121,7 @@ main { max-width: var(--layout-content-width); margin: 0 auto; padding: var(--sp
 h1 { font-size: var(--font-size-heading); margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
 h2 { font-size: var(--font-size-subheading); margin: var(--space-7) 0 var(--space-2); }
 a { color: var(--color-accent); }
-a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .icon-badge:focus-visible {
   outline: var(--border-width-focus) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -207,6 +207,25 @@ button, .button {
   background: var(--color-accent); color: var(--color-button-text);
 }
 .button.danger, button.danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-button-text); }
+.icon { display: block; width: 1.25rem; height: 1.25rem; }
+.icon-action, .icon-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: var(--space-2);
+}
+.tooltip::after {
+  content: attr(data-tooltip); position: fixed; z-index: 20;
+  bottom: var(--space-4); left: 50%; transform: translateX(-50%);
+  max-width: calc(100vw - 2rem); padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-text); border-radius: var(--radius-small);
+  background: var(--color-surface); color: var(--color-text);
+  font: var(--font-size-base)/var(--line-height-body) var(--font-family-body);
+  text-align: center; white-space: normal; overflow-wrap: anywhere;
+  visibility: hidden; pointer-events: none;
+}
+.tooltip:hover::after, .tooltip:focus-visible::after { visibility: visible; }
+@supports selector(body:has(.tooltip:focus-visible)) {
+  body:has(.tooltip:focus-visible) .tooltip:hover:not(:focus-visible)::after { bottom: 4.5rem; }
+}
 
 .flash { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); border: var(--border-width) solid currentColor; border-radius: var(--radius-small); }
 .flash-success { background: var(--color-success-background); color: var(--color-success-text); }

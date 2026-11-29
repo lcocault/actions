@@ -105,8 +105,8 @@ final class PortalProjectsTest extends DbTestCase
         foreach (['Divers Pro', 'Divers Perso', 'MS-HR', 'Jardin/Maison', 'OPF', 'Erendil', 'Nouveau projet'] as $name) {
             self::assertStringContainsString($name, $text);
         }
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td><span class="category-badge category-perso">.*?Perso\s*</span></td>\s*<td>2</td>#s', $r->body);
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td><span class="category-badge category-pro">.*?Pro\s*</span></td>\s*<td>0</td>#s', $r->body);
+        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td><span class="category-badge category-perso icon-badge tooltip"[^>]*aria-label="Perso".*?</span></td>\s*<td>2</td>#s', $r->body);
+        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td><span class="category-badge category-pro icon-badge tooltip"[^>]*aria-label="Pro".*?</span></td>\s*<td>0</td>#s', $r->body);
     }
 
     // ----- Création -----

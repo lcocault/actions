@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Actions\Bootstrap;
+use Actions\Http\DevelopmentAssets;
 use Actions\Http\Request;
 use Actions\Http\Response;
 use Actions\Infrastructure\Config;
@@ -19,6 +20,13 @@ if (PHP_SAPI === 'cli-server' && is_string($urlPath) && str_starts_with($urlPath
 try {
     $config = Config::load();
     ini_set('display_errors', $config->appEnv === 'local' ? '1' : '0');
+    if (PHP_SAPI === 'cli-server' && is_string($urlPath)) {
+        $asset = DevelopmentAssets::response($_SERVER['REQUEST_METHOD'] ?? 'GET', $urlPath, $config->appBasePath, __DIR__ . '/assets');
+        if ($asset !== null) {
+            $asset->send();
+            return;
+        }
+    }
     Bootstrap::kernel($config)->handle(Request::fromGlobals())->send();
 } catch (Throwable $e) {
     error_log('bootstrap: ' . $e::class . ': ' . $e->getMessage());

@@ -100,14 +100,14 @@
       <td class="title">
         <a href="<?= $url('/tasks/' . $task['id']) ?>"><?= $e($task['title']) ?></a>
 <?php if ($task['status'] === 'scheduled'): ?>
-        <br><span class="status status-scheduled">Planifiée</span>
+        <br><?= $render('status_badge', ['status' => 'scheduled']) ?>
         <br><span>Du <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_start_at'])) ?> au <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_end_at'])) ?></span>
 <?php endif; ?>
       </td>
-      <td class="col-extra"><?= $render('category_badge', ['category' => $task['category']]) ?></td>
+      <td class="col-extra"><?= $render('category_badge', ['category' => $task['category'], 'compact' => true]) ?></td>
       <td class="col-extra col-project"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></td>
       <td class="col-extra"><?= $render('importance_badge', ['importance' => $task['importance']]) ?></td>
-      <td class="col-extra"><span class="status status-<?= $e($task['status']) ?>"><?= $e(\Actions\Portal\Labels::status($task['status'])) ?></span></td>
+      <td class="col-extra"><?= $render('status_badge', ['status' => $task['status']]) ?></td>
       <td class="col-extra"><?php if ($task['due_date'] !== null): ?><?= $render('due_date', ['date' => $task['due_date'], 'today' => $today]) ?><?php endif; ?></td>
       <td class="col-extra"><?= $e(\Actions\Portal\Labels::recurrence($task['recurrence'])) ?></td>
     </tr>
