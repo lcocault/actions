@@ -134,7 +134,7 @@ final class PortalMatrixLinksTest extends DbTestCase
     /** @return list<string> titres de la liste (lignes de tbody) */
     private static function titles(Response $r): array
     {
-        preg_match_all('#<td class="title"><a href="/tasks/\d+">(.*?)</a></td>#', $r->body, $m);
+        preg_match_all('#<td class="title">\s*<a href="/tasks/\d+">(.*?)</a>#', $r->body, $m);
 
         return array_map(static fn (string $t): string => html_entity_decode($t, ENT_QUOTES, 'UTF-8'), $m[1]);
     }
@@ -399,18 +399,18 @@ final class PortalMatrixLinksTest extends DbTestCase
         $this->populate();
         $html = $this->get('/tasks', ['project' => 'OPF'])->body;
         self::assertSame(1, preg_match_all('#<th scope="col">Titre</th>#', $html));
-        self::assertSame(6, preg_match_all('#<th scope="col" class="col-extra">#', $html), 'six en-têtes secondaires');
-        self::assertSame(6 * 14, preg_match_all('#<td class="col-extra">#', $html), 'six cellules secondaires par ligne (14 lignes)');
+        self::assertSame(6, preg_match_all('#<th scope="col" class="col-extra(?: col-project)?">#', $html), 'six en-têtes secondaires');
+        self::assertSame(6 * 14, preg_match_all('#<td class="col-extra(?: col-project)?">#', $html), 'six cellules secondaires par ligne (14 lignes)');
         self::assertSame(14, preg_match_all('#<td class="title">#', $html));
         // Les valeurs masquées à l'écran étroit sont dans le HTML.
-        foreach (['Pro', 'OPF', 'Critique', 'À faire', '17/10/2026'] as $value) {
-            self::assertStringContainsString('>' . $value, $html);
+        foreach (['aria-label="Pro"', '>OPF</a>', 'aria-label="Critique"', '<dd>À faire</dd>', '>17/10/2026'] as $value) {
+            self::assertStringContainsString($value, $html);
         }
-        // Filtres repliés derrière <details>/<summary>, formulaire GET à l'intérieur.
-        self::assertMatchesRegularExpression('#<details class="filters-panel">\s*<summary>Filtres</summary>\s*<form method="get" action="/tasks" class="filters"#', $html);
+        // Le filtre projet actif ouvre le panneau; le formulaire GET reste à l'intérieur.
+        self::assertMatchesRegularExpression('#<details class="filters-panel" open>\s*<summary>Filtres</summary>\s*<form method="get" action="/tasks" class="filters"#', $html);
         self::assertMatchesRegularExpression('#</form>\s*</details>#', $html);
-        self::assertStringNotContainsString('<details class="filters-panel" open', $html, 'replié par défaut');
-        $form = substr($html, (int) strpos($html, '<form'), (int) strpos($html, '</form>') - (int) strpos($html, '<form'));
+        $formStart = (int) strpos($html, '<form method="get" action="/tasks" class="filters"');
+        $form = substr($html, $formStart, (int) strpos($html, '</form>', $formStart) - $formStart);
         foreach (['f-status', 'f-category', 'f-project', 'f-importance', 'f-urgency', 'f-no-due-date', 'f-hide-done'] as $id) {
             self::assertStringContainsString('id="' . $id . '"', $form, $id);
         }

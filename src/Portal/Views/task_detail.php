@@ -8,7 +8,7 @@
 
 <section aria-labelledby="h-infos">
   <h2 id="h-infos">Informations</h2>
-  <dl>
+  <dl class="task-details">
     <dt>Catégorie</dt>
     <dd><?= $render('category_badge', ['category' => $task['category']]) ?> (selon le projet)</dd>
     <dt>Projet</dt>
