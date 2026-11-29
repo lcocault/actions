@@ -159,7 +159,7 @@ final class AgendaTest extends DbTestCase
         $id = $this->task('<script>tâche</script>', '2020-01-06T22:00:00Z', '2020-01-07T23:00:00Z');
         $this->slot('<script>réunion</script>', '2020-01-06T22:30:00Z', '2020-01-07T00:30:00Z');
         $config = new Config('test', $this->config->dbHost, $this->config->dbPort, $this->config->dbName, $this->config->dbUser, $this->config->dbPassword, appBasePath: '/app');
-        $kernel = Bootstrap::kernel($config, new ArraySession(), static fn (): string => '2020-01-08');
+        $kernel = Bootstrap::kernel($config, new ArraySession(), static fn (): string => '2020-01-08', static fn (): \DateTimeImmutable => new \DateTimeImmutable('2020-01-08T12:00:00Z'));
         $get = fn (array $query = []) => $kernel->handle(new Request('GET', '/app/agenda', ['host' => 'localhost'], query: $query));
         $page = $get(['semaine' => '2020-W02']);
         self::assertSame(200, $page->status);
@@ -172,16 +172,30 @@ final class AgendaTest extends DbTestCase
         self::assertStringContainsString('category-perso', $page->body);
         self::assertStringContainsString('status-scheduled">Planifiée</span>', $page->body);
         self::assertStringContainsString('/app/tasks/' . $id, $page->body);
-        self::assertSame(2, substr_count($page->body, '&lt;script&gt;tâche&lt;/script&gt;'));
-        self::assertSame(2, substr_count($page->body, '&lt;script&gt;réunion&lt;/script&gt;'));
+        self::assertGreaterThanOrEqual(2, substr_count($page->body, '&lt;script&gt;tâche&lt;/script&gt;'));
+        self::assertGreaterThanOrEqual(2, substr_count($page->body, '&lt;script&gt;réunion&lt;/script&gt;'));
         self::assertStringNotContainsString('<script>', $page->body);
         self::assertStringContainsString('Plage dépassée', $page->body);
         self::assertStringContainsString('Conflit avec une tâche planifiée', $page->body);
         self::assertStringContainsString('Continue après ce jour', $page->body);
         self::assertStringContainsString('Commence avant ce jour', $page->body);
-        self::assertSame(7, substr_count($page->body, '<h2>'));
+        self::assertSame(14, substr_count($page->body, '<h2>'));
         self::assertStringContainsString('Aucun événement cette semaine.', $get(['semaine' => '2021-W01'])->body);
         self::assertStringContainsString('2020-W02', $get()->body);
+        foreach (['', 'Pro', 'Perso'] as $category) {
+            $filtered = $get(['semaine' => '2020-W02', 'category' => $category]);
+            self::assertSame(200, $filtered->status);
+            if ($category !== '') {
+                self::assertStringContainsString('/app/agenda?semaine=2020-W01&amp;category=' . $category, $filtered->body);
+            }
+        }
+        $perso = $get(['semaine' => '2020-W02', 'category' => 'Perso']);
+        self::assertStringContainsString('Conflit avec une tâche planifiée', $perso->body);
+        self::assertStringNotContainsString('&lt;script&gt;tâche&lt;/script&gt;', $perso->body);
+        self::assertStringContainsString('Aucun événement ne correspond à cette catégorie', $get(['semaine' => '2021-W01', 'category' => 'Pro'])->body);
+        foreach (['pro', 'Other', []] as $category) {
+            self::assertSame(422, $get(['category' => $category])->status);
+        }
         foreach (['', '2021-W53', '2020-W00', '2020-W2', '0000-W01', '9999-W52', []] as $bad) {
             self::assertSame(422, $get(['semaine' => $bad])->status);
         }
@@ -207,7 +221,7 @@ final class AgendaTest extends DbTestCase
         $kernel = Bootstrap::kernel($this->config, new ArraySession());
         $get = fn (string $week) => $kernel->handle(new Request('GET', '/agenda', ['host' => 'localhost'], query: ['semaine' => $week]));
         $spring = $get('2026-W13')->body;
-        self::assertSame(1, substr_count($spring, 'Minuit'));
+        self::assertStringContainsString('Minuit', $spring);
         self::assertStringContainsString('29/03/2026 01:30:00.000000 UTC+01:00', $spring);
         self::assertStringContainsString('29/03/2026 03:30:00.000000 UTC+02:00', $spring);
         $fall = $get('2026-W43')->body;

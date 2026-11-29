@@ -329,3 +329,26 @@ table.matrix .effort { font-size: var(--font-size-matrix-effort); font-weight: v
 @media (max-width: 40rem) {
   table.matrix td.num a, table.matrix td.num > span, .outside .num { min-width: 44px; min-height: 44px; }
 }
+
+/* La géométrie SVG est calculée côté serveur; les détails restent du HTML lisible. */
+.agenda-grid-scroll { overflow-x: auto; }
+.agenda-grid { display: grid; grid-template-columns: repeat(7, max-content); grid-template-rows: auto auto auto auto; grid-auto-flow: column; align-items: start; width: max-content; }
+.agenda-column { display: contents; }
+.agenda-column h2 { grid-row: 1; font-size: var(--font-size-base); }
+.agenda-outside { max-width: 300px; overflow-wrap: anywhere; padding: var(--space-2); }
+.agenda-before { grid-row: 2; }
+.agenda-after { grid-row: 4; }
+.agenda-outside h3 { font-size: var(--font-size-small); }
+.agenda-axis { grid-row: 3; display: block; background: var(--color-surface); }
+.agenda-tick { stroke: var(--color-border); stroke-width: 1; }
+.agenda-tick-label { fill: var(--color-text); font-size: 13px; }
+.agenda-marker { fill: var(--color-text); font-size: 13px; font-weight: bold; }
+.agenda-leader-halo { fill: none; stroke: var(--color-surface); stroke-width: 3; }
+.agenda-leader { fill: none; stroke: var(--color-text); stroke-width: 1; }
+.agenda-block { fill: var(--color-accent); }
+.agenda-block-label { color: var(--color-button-text); font-size: 13px; line-height: 1.15; overflow: hidden; overflow-wrap: anywhere; height: 100%; }
+.agenda-now-line { stroke: var(--color-danger); stroke-width: 2; }
+.agenda-details li, .agenda-outside li { overflow-wrap: anywhere; }
+@media (max-width: 39.999rem) {
+  .agenda-grid-scroll { display: none; }
+}

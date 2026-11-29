@@ -51,11 +51,12 @@ final class PortalAdapter
         private readonly ?LoginAttemptLimiter $loginAttempts = null,
         private readonly string $portalPasswordHash = '',
         ?AgendaService $agenda = null,
+        ?\Closure $now = null,
     ) {
         $this->renderer = new Renderer($view ?? new View(prefix: $basePath), $session);
         $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday());
         $this->projectPages = new ProjectPages($projects, $overview, $this->renderer);
-        $this->agendaPages = $agenda === null ? null : new AgendaPages($agenda, $this->renderer, $today ?? ProjectOverviewService::parisToday());
+        $this->agendaPages = $agenda === null ? null : new AgendaPages($agenda, $this->renderer, $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now'));
     }
 
     public function handle(Request $request): Response

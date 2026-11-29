@@ -76,10 +76,12 @@ final class Bootstrap
     /**
      * $session : NativeSession par défaut (les tests passent une session en mémoire).
      * $today : jour de référence des vues matricielles, fixé par les tests.
+     * $now : instant de référence de l'agenda, fixé par les tests.
      *
      * @param ?\Closure():string $today
+     * @param ?\Closure():\DateTimeImmutable $now
      */
-    public static function kernel(Config $config, ?Session $session = null, ?\Closure $today = null): Kernel
+    public static function kernel(Config $config, ?Session $session = null, ?\Closure $today = null, ?\Closure $now = null): Kernel
     {
         $diagnostic = new Diagnostic(static fn (): \PDO => Database::connect($config));
         $tasks = self::taskService($config);
@@ -104,6 +106,7 @@ final class Bootstrap
                 loginAttempts: new LoginAttemptLimiter($connect, $config->portalLoginRateLimitKey),
                 portalPasswordHash: $config->portalPasswordHash,
                 agenda: $agenda,
+                now: $now,
             ),
             new RestAdapter(
                 $diagnostic,

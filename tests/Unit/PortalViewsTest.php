@@ -104,7 +104,7 @@ final class PortalViewsTest extends TestCase
                 'statuses' => [], 'isFiltered' => false, 'today' => '2026-11-28', 'urgencies' => [], 'projects' => [], 'projectIds' => [], 'importances' => [],
             ], 'Tâches'],
             ['agenda', [
-                'week' => '2026-W48', 'start' => '', 'last' => '', 'previous' => null, 'current' => '2026-W48', 'next' => null, 'empty' => true, 'days' => [],
+                'week' => '2026-W48', 'start' => '', 'last' => '', 'previous' => null, 'current' => '2026-W48', 'next' => null, 'empty' => true, 'category' => '', 'days' => [],
             ], 'Agenda'],
             ['project_list', ['projects' => []], 'Projets'],
             ['global_matrix', ['overview' => $overview], 'Matrice globale'],

@@ -101,3 +101,9 @@ Luminance relative WCAG 2.1, rapports arrondis à deux décimales; minimum 4,5:1
 | Bordure blanche de Déconnexion / bandeau; bouton accent | 13,67:1; 7,38:1 |
 
 Le magenta seul ne suffit pas sur le bandeau (2,90:1) ni sur la navigation courante (1,95:1). L’anneau blanc externe contraste avec le fond adjacent et avec le magenta (4,71:1), notamment lorsque le lien d’évitement recouvre le bandeau. Le fond de page courante seul ne contraste qu’à 1,49:1 avec le bandeau; son anneau intérieur blanc fournit le repère contrasté, indépendamment du focus. Les séparateurs et barres inactives sont décoratifs; les libellés, pictogrammes et messages explicites portent l’information.
+
+## Grille hebdomadaire
+
+Sur écran d'au moins 40 rem, la grille se parcourt horizontalement si nécessaire. Les blocs utilisent l'accent et le texte blanc de la charte (7,38:1); leurs numéros et traits renvoient à la liste détaillée du jour, qui reste visible même pour une durée inférieure au pixel ou des colonnes étroites. Les portions avant 07 h et après 21 h sont reprises dans des listes distinctes. Les catégories et alertes sont toujours exprimées en texte. Le trait d'heure courante est un instantané au chargement, également explicité dans la liste.
+
+Sous 40 rem, seule la liste chronologique par jour est affichée; elle conserve les liens, les heures complètes et les alertes, sans défilement horizontal. La géométrie SVG est calculée côté serveur; les couleurs et la mise en page restent dans la feuille CSS locale, sans style en ligne ni JavaScript.
