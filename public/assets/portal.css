@@ -1,12 +1,18 @@
 /* Portail Actions : CSS maison, sans JavaScript ni ressource externe. */
 :root {
-  --color-background: #F9F9F7;
-  --color-surface: #FFFFFF;
-  --color-border: #D6D9DF;
-  --color-text: #1B1F27;
-  --color-text-secondary: #5B6372;
-  --color-accent: #0B4F9C;
-  --color-focus: #F5A300;
+  --color-background: #F4F0FA;
+  --color-surface: #FCFAFF;
+  --color-border: #CFC3E0;
+  --color-field-border: #8C7BA8;
+  --color-text: #241B33;
+  --color-text-secondary: #5D5370;
+  --color-accent: #6B3FA0;
+  --color-button-text: #FFFFFF;
+  --color-header-background: #3B1F5C;
+  --color-header-text: #F3ECFB;
+  --color-navigation-text-active: #FFFFFF;
+  --color-focus: #C026D3;
+  --color-focus-outer: #FFFFFF;
   --color-danger: #B91C1C;
   --color-success-background: #E3F3E6;
   --color-success-text: #14522A;
@@ -15,24 +21,24 @@
   --color-warning-background: #FFF3D6;
   --color-warning-text: #5C3B00;
   --color-warning-border: #8A4B00;
-  --color-table-heading: #EEF0F3;
-  --color-navigation-hover: #EAF1FE;
-  --color-status-todo-background: #F3F4F6;
-  --color-status-todo-text: #4B5563;
-  --color-status-scheduled-background: #EAF1FE;
-  --color-status-scheduled-text: #2563EB;
-  --color-status-in-progress-background: #FEF3C7;
-  --color-status-in-progress-text: #B45309;
-  --color-status-done-background: #DCFCE7;
-  --color-status-done-text: #15803D;
-  --color-category-pro-background: #E2E8F0;
-  --color-category-pro-text: #334155;
-  --color-category-perso-background: #E3EFE4;
-  --color-category-perso-text: #3F6B45;
-  --color-priority-empty: #D6D9DF;
-  --color-priority-filled: #0B4F9C;
+  --color-table-heading: #ECE6F3;
+  --color-navigation-hover: #5B3488;
+  --color-status-todo-background: #ECE6F3;
+  --color-status-todo-text: #4E4560;
+  --color-status-scheduled-background: #DDF3F1;
+  --color-status-scheduled-text: #0F6B66;
+  --color-status-in-progress-background: #FDF0D2;
+  --color-status-in-progress-text: #8A4300;
+  --color-status-done-background: #DCF5E3;
+  --color-status-done-text: #166534;
+  --color-category-pro-background: #E3E7F0;
+  --color-category-pro-text: #33415C;
+  --color-category-perso-background: #F5E4F0;
+  --color-category-perso-text: #6B2F5E;
+  --color-priority-empty: #CFC3E0;
+  --color-priority-filled: #6B3FA0;
   --color-due-overdue: #B91C1C;
-  --color-due-today: #B45309;
+  --color-due-today: #A14A00;
   --font-family-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-size-small: .9rem;
   --font-size-base: 1rem;
@@ -81,7 +87,7 @@ header.site {
   gap: var(--space-4) var(--space-8);
   align-items: center;
   padding: var(--space-3) var(--space-6);
-  background: var(--color-surface);
+  background: var(--color-header-background);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 header.site nav {
@@ -95,20 +101,22 @@ header.site nav a {
   min-height: 2.75rem;
   padding: 0 var(--space-2);
   border-radius: var(--radius-small);
-  color: var(--color-text);
+  color: var(--color-header-text);
   text-decoration: none;
 }
 header.site nav a:hover {
   background: var(--color-navigation-hover);
-  color: var(--color-accent);
+  color: var(--color-navigation-text-active);
 }
 header.site nav a[aria-current="page"] {
   background: var(--color-navigation-hover);
-  color: var(--color-accent);
+  color: var(--color-navigation-text-active);
   font-weight: var(--font-weight-emphasis);
+  box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-navigation-text-active);
 }
 header.site nav form { display: flex; align-items: center; }
-.brand { font-weight: var(--font-weight-bold); font-size: var(--font-size-brand); text-decoration: none; color: var(--color-text); }
+header.site button { border-color: var(--color-button-text); }
+.brand { font-weight: var(--font-weight-bold); font-size: var(--font-size-brand); text-decoration: none; color: var(--color-header-text); }
 main { max-width: var(--layout-content-width); margin: 0 auto; padding: var(--space-6); }
 h1 { font-size: var(--font-size-heading); margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
 h2 { font-size: var(--font-size-subheading); margin: var(--space-7) 0 var(--space-2); }
@@ -117,8 +125,16 @@ a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visibl
   outline: var(--border-width-focus) solid var(--color-focus);
   outline-offset: 2px;
 }
+header.site a:focus-visible, header.site button:focus-visible, .skip:focus-visible {
+  box-shadow: 0 0 0 var(--border-width-focus) var(--color-focus);
+  outline: var(--border-width-focus) solid var(--color-focus-outer);
+  outline-offset: var(--border-width-focus);
+}
+header.site nav a[aria-current="page"]:focus-visible {
+  box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-navigation-text-active), 0 0 0 var(--border-width-focus) var(--color-focus);
+}
 .skip { position: absolute; left: -999px; top: 0; background: var(--color-surface); padding: var(--space-2) var(--space-4); z-index: 10; }
-.skip:focus { left: 0; }
+.skip:focus { left: var(--space-2); top: var(--space-2); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 table { width: 100%; border-collapse: collapse; background: var(--color-surface); }
@@ -170,11 +186,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .field.check { display: flex; gap: var(--space-2); align-items: center; }
 label { display: block; font-weight: var(--font-weight-emphasis); margin-bottom: var(--space-1); }
 .field.check label { margin: 0; font-weight: var(--font-weight-normal); }
-input[type=text], input[type=number], input[type=date], select, textarea {
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=datetime-local], select, textarea {
   font: inherit; color: inherit; background: var(--color-surface);
-  padding: var(--space-control-block) var(--space-2); border: var(--border-width) solid var(--color-text-secondary); border-radius: var(--radius-small);
+  padding: var(--space-control-block) var(--space-2); border: var(--border-width) solid var(--color-field-border); border-radius: var(--radius-small);
 }
-input[type=text], textarea { width: 100%; max-width: 40rem; }
+input[type=text], input[type=password], textarea { width: 100%; max-width: 40rem; }
 fieldset { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-border); }
 legend { font-weight: var(--font-weight-emphasis); padding: 0 var(--space-1); }
 .inline { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
@@ -188,9 +204,9 @@ legend { font-weight: var(--font-weight-emphasis); padding: 0 var(--space-1); }
 button, .button {
   font: inherit; cursor: pointer; text-decoration: none; display: inline-block;
   padding: var(--space-button-block) var(--space-button-inline); border: var(--border-width) solid var(--color-accent); border-radius: var(--radius-small);
-  background: var(--color-accent); color: var(--color-surface);
+  background: var(--color-accent); color: var(--color-button-text);
 }
-.button.danger, button.danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-surface); }
+.button.danger, button.danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-button-text); }
 
 .flash { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); border: var(--border-width) solid currentColor; border-radius: var(--radius-small); }
 .flash-success { background: var(--color-success-background); color: var(--color-success-text); }
@@ -221,7 +237,7 @@ button, .button {
 
   /* Formulaires et filtres : une colonne, champs pleine largeur, 16 px minimum (pas de zoom automatique iOS) */
   .filters .field { flex: 1 1 100%; }
-  input[type=text], input[type=number], input[type=date], select, textarea { width: 100%; max-width: 100%; font-size: max(var(--font-size-base), var(--font-size-touch-min)); }
+  input[type=text], input[type=password], input[type=number], input[type=date], input[type=datetime-local], select, textarea { width: 100%; max-width: 100%; font-size: max(var(--font-size-base), var(--font-size-touch-min)); }
   input[type=checkbox] { width: 1.5rem; height: 1.5rem; flex: none; }
   .field.check { min-height: 2.75rem; }
   td, th { overflow-wrap: anywhere; }

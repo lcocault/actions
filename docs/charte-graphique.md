@@ -1,64 +1,77 @@
 # Charte graphique du portail
 
-Cette charte formalise et harmonise la présentation existante du portail. Elle s’applique aux listes, détails, projets, matrice et agenda; elle ne modifie ni les données ni les règles métier.
+**Validé** : palette et critères de l’issue #34. **Existant** : application dans `public/assets/portal.css` aux listes, détails, formulaires, projets, matrices, agenda et connexion, sans changement de structure ni de comportement.
 
-## Tokens CSS
+## Couleurs et usages
 
-Les couleurs sont définies une seule fois dans `:root` de `public/assets/portal.css`; les règles visuelles les réutilisent par variables. Les gabarits ne contiennent pas de valeurs de couleur.
+Toutes les couleurs du portail sont des variables `:root`; les gabarits n’en définissent pas. Les valeurs suivantes sont les valeurs effectives.
 
-| Usage | Token(s) |
-|---|---|
-| Fond général, surfaces, bordures | `--color-background` (`#F9F9F7`), `--color-surface` (`#FFFFFF`), `--color-border` (`#D6D9DF`) |
-| Texte et liens | `--color-text` (`#1B1F27`), `--color-text-secondary` (`#5B6372`), `--color-accent` (`#0B4F9C`) |
-| Statuts | `--color-status-{todo,scheduled,in-progress,done}-{background,text}` |
-| Catégories | `--color-category-{pro,perso}-{background,text}` |
-| Priorité et dates | `--color-priority-filled`, `--color-priority-empty`, `--color-due-overdue`, `--color-due-today` |
-| États transverses | Tokens `--color-focus`, `--color-danger`, `--color-{success,error,warning}-*`, `--color-table-heading` et `--color-navigation-hover` |
-| Typographie | `--font-family-body`, `--font-size-*`, `--font-weight-*`, `--line-height-body` |
-| Espacement, bordures et rayons | `--space-*`, `--border-*`, `--radius-*` |
+| Variables `--color-*` | Valeurs | Usage |
+|---|---|---|
+| `background`, `surface`, `border` | `#F4F0FA`, `#FCFAFF`, `#CFC3E0` | Fond général, cartes/tableaux/filtres/champs, séparateurs décoratifs |
+| `field-border` | `#8C7BA8` | Bordures des champs texte, mot de passe, nombre, date, datetime-local, listes et zones de texte |
+| `text`, `text-secondary` | `#241B33`, `#5D5370` | Texte courant et indications |
+| `accent`, `button-text` | `#6B3FA0`, `#FFFFFF` | Liens, boutons principaux et texte de ces boutons |
+| `header-background`, `header-text` | `#3B1F5C`, `#F3ECFB` | Bandeau, marque et liens de navigation |
+| `navigation-hover`, `navigation-text-active` | `#5B3488`, `#FFFFFF` | Survol et page courante (`aria-current`), anneau intérieur de page courante |
+| `focus`, `focus-outer` | `#C026D3`, `#FFFFFF` | Focus clavier, anneau externe blanc dans le bandeau et sur le lien d’évitement |
+| `danger` | `#B91C1C` | Bouton de suppression, bordure de champ invalide |
+| `success-background`, `success-text` | `#E3F3E6`, `#14522A` | Message de succès |
+| `error-background`, `error-text` | `#FBE6E6`, `#7A1013` | Message/récapitulatif d’erreur et texte d’erreur |
+| `warning-background`, `warning-text`, `warning-border` | `#FFF3D6`, `#5C3B00`, `#8A4B00` | Avertissement de réouverture |
+| `table-heading` | `#ECE6F3` | Fond des en-têtes de tableaux |
+| `status-todo-background`, `status-todo-text` | `#ECE6F3`, `#4E4560` | Badge À faire |
+| `status-scheduled-background`, `status-scheduled-text` | `#DDF3F1`, `#0F6B66` | Badge Planifiée |
+| `status-in-progress-background`, `status-in-progress-text` | `#FDF0D2`, `#8A4300` | Badge En cours |
+| `status-done-background`, `status-done-text` | `#DCF5E3`, `#166534` | Badge Terminée |
+| `category-pro-background`, `category-pro-text` | `#E3E7F0`, `#33415C` | Badge Pro |
+| `category-perso-background`, `category-perso-text` | `#F5E4F0`, `#6B2F5E` | Badge Perso |
+| `priority-empty`, `priority-filled` | `#CFC3E0`, `#6B3FA0` | Barres de priorité inactives et actives |
+| `due-overdue`, `due-today` | `#B91C1C`, `#A14A00` | Échéance dépassée et échéance du jour |
 
-La police de corps utilise la pile système; la taille de base est `1rem` et l’interligne `1.5`. Une échelle d’espacement en `rem` (de `0.25rem` à `2rem`) sert aux espacements usuels; les tailles spécifiques aux contrôles et indicateurs ont aussi leurs tokens. Les contrôles et les badges ont des rayons distincts (`0.25rem` et `0.75rem`). Les valeurs détaillées sont définies dans la feuille de style afin de garder un seul référentiel.
+Il n’existe pas d’état métier « bloquée » affiché : les couleurs `#FCE7EC` / `#9F1239` prévues par #34 ne sont pas appliquées à un nouvel état.
+
+La police de corps utilise la pile système; taille de base `1rem`, interligne `1.5`. Les autres tokens `--font-*`, `--space-*`, `--border-*`, `--radius-*` et `--layout-*` restent définis dans la feuille. Les champs sont à 16 px minimum sur mobile. Les champs de planification actuels restent de type `text` pour saisir explicitement le décalage UTC; `datetime-local` est également stylé sans modifier les vues.
 
 ## Règles d’usage
 
-- **Statut** : badge avec libellé visible obligatoire. `todo` est gris, `scheduled` bleu, `in_progress` ambre et `done` vert. Le statut ne dépend jamais de la couleur seule.
-- **Importance** : une, deux ou trois barres pour `Mineure`, `Majeure` et `Critique`; les barres actives utilisent l’accent unique. Le libellé reste visible, y compris dans la matrice.
-- **Date butée** : une date antérieure au jour courant est marquée « En retard » en rouge; la date du jour est marquée « Aujourd’hui » en ambre. Les autres dates restent neutres. La comparaison suit le jour `Europe/Paris` fourni par le portail.
-- **Catégorie** : badge avec pictogramme et libellé; `Pro` est ardoise et `Perso` vert discret. Une tâche conserve sa catégorie issue de son projet.
-- **Navigation** : bandeau distinct sur surface blanche; la page courante est signalée par `aria-current="page"`. Les liens de navigation n’ont pas de soulignement; un fond et un changement de texte visibles indiquent le survol. Les liens dans le contenu conservent leur soulignement natif.
-- **Projet** : la colonne conserve les retours à la ligne entre mots et ne coupe pas un mot au milieu.
-- **Agenda** : les mêmes badges de catégorie et de statut s’appliquent aux événements et aux tâches planifiées.
-
-Les pictogrammes de catégorie sont des glyphes Unicode décoratifs masqués aux lecteurs d’écran; le libellé demeure exposé. Les barres de priorité sont également décoratives et le texte d’importance reste visible.
+- **Statut** : badge accompagné de son libellé visible; pas de signal par la seule couleur.
+- **Importance** : une, deux ou trois barres pour Mineure, Majeure et Critique, avec libellé visible; les barres sont décoratives.
+- **Date butée** : « En retard » avant le jour courant, « Aujourd’hui » le jour même; comparaison selon le jour `Europe/Paris` fourni par le portail.
+- **Catégorie** : pictogramme décoratif et libellé Pro ou Perso; catégorie héritée du projet. Les mêmes badges servent dans l’agenda.
+- **Navigation** : page courante signalée par `aria-current="page"` et un anneau blanc intérieur de 2 px, même au survol ou au focus; le survol seul change le fond et le texte mais ne reçoit pas cet anneau. Les liens de navigation restent sans soulignement, ceux du contenu restent soulignés. Le bouton de déconnexion conserve son fond accent et reçoit une bordure blanche sur le bandeau sombre.
+- **Projet** : la colonne conserve les retours à la ligne entre mots, sans couper les mots.
+- **Focus** : sur les surfaces claires, contour magenta de 3 px décalé de 2 px. Dans le bandeau et sur le lien d’évitement, anneau magenta intérieur de 3 px et contour blanc externe de 3 px, y compris pour Déconnexion. Le lien d’évitement apparaît à 8 px des bords au focus pour ne pas couper son indicateur. Le blanc adjacent au bandeau garantit le contraste là où le magenta seul ne suffit pas.
 
 ## Contrastes
 
-Ratios calculés selon la formule de luminance relative WCAG 2.1, pour du texte normal (minimum AA : 4,5:1). Les valeurs sont arrondies à deux décimales.
+Luminance relative WCAG 2.1, rapports arrondis à deux décimales; minimum 4,5:1 pour le texte normal et 3:1 pour les composants et indicateurs de focus. Les ratios sont calculés avant arrondi.
 
 | Texte / fond | Contraste |
 |---|---:|
-| `todo` `#4B5563` / `#F3F4F6` | 6,87:1 |
-| `scheduled` `#2563EB` / `#EAF1FE` | 4,56:1 |
-| `in_progress` `#B45309` / `#FEF3C7` | 4,51:1 |
-| `done` `#15803D` / `#DCFCE7` | 4,57:1 |
-| `Pro` `#334155` / `#E2E8F0` | 8,40:1 |
-| `Perso` `#3F6B45` / `#E3EFE4` | 5,22:1 |
-| Échéance dépassée `#B91C1C` / surface `#FFFFFF` | 6,47:1 |
-| Échéance du jour `#B45309` / surface `#FFFFFF` | 5,02:1 |
-| Texte `#1B1F27` / fond général `#F9F9F7` | 15,66:1 |
-| Texte `#1B1F27` / surface `#FFFFFF` | 16,51:1 |
-| Texte `#1B1F27` / en-tête de tableau `#EEF0F3` | 14,46:1 |
-| Texte secondaire `#5B6372` / fond général `#F9F9F7` | 5,74:1 |
-| Texte secondaire `#5B6372` / surface `#FFFFFF` | 6,05:1 |
-| Accent `#0B4F9C` / fond général `#F9F9F7` | 7,62:1 |
-| Accent `#0B4F9C` / surface `#FFFFFF` | 8,04:1 |
-| Texte blanc / bouton accent `#0B4F9C` | 8,04:1 |
-| Texte blanc / bouton danger `#B91C1C` | 6,47:1 |
-| Accent `#0B4F9C` / fond de navigation `#EAF1FE` | 7,09:1 |
-| Accent `#0B4F9C` / en-tête de tableau `#EEF0F3` | 7,04:1 |
-| Accent `#0B4F9C` / fonds succès, erreur et avertissement | 6,98:1; 6,72:1; 7,29:1 |
-| Succès `#14522A` / `#E3F3E6` | 8,03:1 |
-| Erreur `#7A1013` / `#FBE6E6` | 9,19:1 |
-| Avertissement `#5C3B00` / `#FFF3D6` | 9,15:1 |
+| Texte / fond général; surface; en-tête de tableau | 14,61:1; 15,83:1; 13,43:1 |
+| Texte secondaire / fond général; surface | 6,36:1; 6,90:1 |
+| Accent (liens) / fond général; surface; en-tête de tableau | 6,57:1; 7,12:1; 6,04:1 |
+| Accent (liens) / fonds succès; erreur; avertissement | 6,41:1; 6,18:1; 6,70:1 |
+| Blanc / bouton accent (dont Déconnexion); bouton danger | 7,38:1; 6,47:1 |
+| Texte du bandeau / bandeau | 11,85:1 |
+| Blanc / navigation courante ou survolée | 9,16:1 |
+| À faire; Planifiée; En cours; Terminée / fonds respectifs | 7,33:1; 5,48:1; 6,44:1; 6,18:1 |
+| Pro; Perso / fonds respectifs | 8,26:1; 7,86:1 |
+| Échéance dépassée / surface; fond général | 6,24:1; 5,76:1 |
+| Échéance du jour / surface; fond général | 5,80:1; 5,35:1 |
+| Succès; erreur; avertissement / fonds respectifs | 8,03:1; 9,19:1; 9,15:1 |
+| Texte d’erreur / surface; fond général | 10,60:1; 9,78:1 |
 
-Les libellés, les pictogrammes et le texte explicite d’échéance restent présents afin que les signaux ne reposent pas sur la couleur seule.
+| Élément / fond adjacent | Contraste |
+|---|---:|
+| Bordure de champ / surface; fond général | 3,67:1; 3,39:1 |
+| Bordure de champ invalide / surface; fond général | 6,24:1; 5,76:1 |
+| Bordure d’avertissement / son fond | 6,17:1 |
+| Focus magenta / surface; fond général; en-tête de tableau | 4,54:1; 4,19:1; 3,85:1 |
+| Focus magenta / fonds succès; erreur; avertissement | 4,09:1; 3,94:1; 4,27:1 |
+| Focus blanc externe / bandeau; navigation courante; bouton accent | 13,67:1; 9,16:1; 7,38:1 |
+| Anneau blanc intérieur de page courante / son fond; bandeau | 9,16:1; 13,67:1 |
+| Bordure blanche de Déconnexion / bandeau; bouton accent | 13,67:1; 7,38:1 |
+
+Le magenta seul ne suffit pas sur le bandeau (2,90:1) ni sur la navigation courante (1,95:1). L’anneau blanc externe contraste avec le fond adjacent et avec le magenta (4,71:1), notamment lorsque le lien d’évitement recouvre le bandeau. Le fond de page courante seul ne contraste qu’à 1,49:1 avec le bandeau; son anneau intérieur blanc fournit le repère contrasté, indépendamment du focus. Les séparateurs et barres inactives sont décoratifs; les libellés, pictogrammes et messages explicites portent l’information.
