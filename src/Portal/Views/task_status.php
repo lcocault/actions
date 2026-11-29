@@ -21,15 +21,16 @@
 <?php if ($transitions !== []): ?>
   <div class="actions">
 <?php foreach ($transitions as $transition): ?>
+<?php $icon = match ($transition['label']) { 'Démarrer' => 'start', 'Terminer' => 'finish', default => 'reset' }; ?>
 <?php if ($transition['reopenPage']): ?>
-    <a class="button" href="<?= $url('/tasks/' . $task['id'] . '/reopen') ?>"><?= $e($transition['label']) ?></a>
+    <a class="button icon-action tooltip" href="<?= $url('/tasks/' . $task['id'] . '/reopen') ?>" aria-label="<?= $e($transition['label']) ?>" data-tooltip="<?= $e($transition['label']) ?>"><?= $render('icon', ['icon' => $icon]) ?></a>
 <?php else: ?>
     <form method="post" action="<?= $url('/tasks/' . $task['id'] . ($transition['unschedule'] ? '/unschedule' : '/status')) ?>">
       <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <?php if (!$transition['unschedule']): ?>
       <input type="hidden" name="status" value="<?= $e($transition['target']) ?>">
 <?php endif; ?>
-      <button type="submit"><?= $e($transition['label']) ?></button>
+      <button type="submit" class="icon-action tooltip" aria-label="<?= $e($transition['label']) ?>" data-tooltip="<?= $e($transition['label']) ?>"><?= $render('icon', ['icon' => $icon]) ?></button>
     </form>
 <?php endif; ?>
 <?php endforeach; ?>

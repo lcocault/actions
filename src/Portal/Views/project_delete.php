@@ -11,6 +11,6 @@
 
 <form method="post" action="<?= $url('/projects/' . $project['id'] . '/delete') ?>" class="actions">
   <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-  <button type="submit" class="danger">Supprimer définitivement</button>
+  <button type="submit" class="danger icon-action tooltip" aria-label="Supprimer définitivement" data-tooltip="Supprimer définitivement"><?= $render('icon', ['icon' => 'delete']) ?></button>
   <a href="<?= $url('/projects') ?>">Annuler</a>
 </form>

@@ -21,11 +21,11 @@
 <?php foreach ($projects as $project): ?>
     <tr>
       <td><a href="<?= $url('/projects/' . $project['id']) ?>"><?= $e($project['name']) ?></a></td>
-      <td><?= $render('category_badge', ['category' => $project['category']]) ?></td>
+      <td><?= $render('category_badge', ['category' => $project['category'], 'compact' => true]) ?></td>
       <td><?= $e($project['task_count']) ?></td>
       <td>
-        <a href="<?= $url('/projects/' . $project['id'] . '/edit') ?>">Modifier<span class="visually-hidden"> le projet <?= $e($project['name']) ?></span></a>
-        <a href="<?= $url('/projects/' . $project['id'] . '/delete') ?>">Supprimer<span class="visually-hidden"> le projet <?= $e($project['name']) ?></span></a>
+        <a class="button icon-action tooltip" href="<?= $url('/projects/' . $project['id'] . '/edit') ?>" aria-label="<?= $e('Modifier le projet ' . $project['name']) ?>" data-tooltip="Modifier"><?= $render('icon', ['icon' => 'edit']) ?></a>
+        <a class="button danger icon-action tooltip" href="<?= $url('/projects/' . $project['id'] . '/delete') ?>" aria-label="<?= $e('Supprimer le projet ' . $project['name']) ?>" data-tooltip="Supprimer"><?= $render('icon', ['icon' => 'delete']) ?></a>
       </td>
     </tr>
 <?php endforeach; ?>

@@ -18,7 +18,8 @@
       <label for="f-schedule-end">Fin</label>
       <input id="f-schedule-end" name="ends_at" type="text" value="<?= $e($scheduleValues['ends_at']) ?>" aria-describedby="h-schedule-format" required>
     </div>
-    <button type="submit"><?= $e($task['status'] === 'scheduled' ? 'Replanifier' : 'Planifier') ?></button>
+<?php $label = $task['status'] === 'scheduled' ? 'Replanifier' : 'Planifier'; ?>
+    <button type="submit" class="icon-action tooltip" aria-label="<?= $e($label) ?>" data-tooltip="<?= $e($label) ?>"><?= $render('icon', ['icon' => 'schedule']) ?></button>
   </form>
 <?php endif; ?>
 </section>

@@ -1,8 +1,8 @@
 <h1><?= $e($task['title']) ?></h1>
 
 <p class="actions">
-  <a class="button" href="<?= $url('/tasks/' . $task['id'] . '/edit') ?>">Modifier</a>
-  <a class="button danger" href="<?= $url('/tasks/' . $task['id'] . '/delete') ?>">Supprimer</a>
+  <a class="button icon-action tooltip" href="<?= $url('/tasks/' . $task['id'] . '/edit') ?>" aria-label="Modifier" data-tooltip="Modifier"><?= $render('icon', ['icon' => 'edit']) ?></a>
+  <a class="button danger icon-action tooltip" href="<?= $url('/tasks/' . $task['id'] . '/delete') ?>" aria-label="Supprimer" data-tooltip="Supprimer"><?= $render('icon', ['icon' => 'delete']) ?></a>
   <a href="<?= $url('/tasks') ?>">Retour à la liste</a>
 </p>
 

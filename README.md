@@ -82,7 +82,7 @@ Les mêmes opérations MCP sont `upsert_reserved_slot`, `import_reserved_slots`,
 
 Un lot de plus de 100 éléments est refusé globalement avec HTTP 422 / `batch_too_large`; les entrées invalides d’un lot dans la limite sont rejetées individuellement et les autres sont enregistrées. Les erreurs utilisent `{ "error": { "code": "...", "message": "...", "details": {} } }` (details absent quand vide).
 
-Préfixe d'URL : `APP_BASE_PATH` (ex. `/actions`, vide par défaut = aucun préfixe) fait servir portail, REST et MCP sous ce préfixe (`/actions/tasks`, `/actions/api/v1/...`, client MCP : `http://cocault.alwaysdata.net/actions/mcp`). Valeur invalide : erreur 500 au chargement. Avec `php -S` et un préfixe, la feuille de style `/actions/assets/portal.css` n'est pas servie (limite connue; pages et API utilisables); sans préfixe, elle l'est. Voir [docs/architecture.md](docs/architecture.md).
+Préfixe d'URL : `APP_BASE_PATH` (ex. `/actions`, vide par défaut = aucun préfixe) fait servir portail, REST et MCP sous ce préfixe (`/actions/tasks`, `/actions/api/v1/...`, client MCP : `http://cocault.alwaysdata.net/actions/mcp`). Valeur invalide : erreur 500 au chargement. Avec `php -S`, seul le fichier statique préfixé `/actions/assets/portal.css` est servi par le routeur; cette adaptation ne concerne pas le serveur de production. Les icônes SVG sont intégrées au HTML. Voir [docs/architecture.md](docs/architecture.md).
 
 ## Tests
 

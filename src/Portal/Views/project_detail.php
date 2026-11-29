@@ -6,8 +6,8 @@ $none = $summary['total'] === 0;
 <h1><?= $e($project['name']) ?></h1>
 
 <p class="actions">
-  <a class="button" href="<?= $url('/projects/' . $project['id'] . '/edit') ?>">Modifier</a>
-  <a class="button danger" href="<?= $url('/projects/' . $project['id'] . '/delete') ?>">Supprimer</a>
+  <a class="button icon-action tooltip" href="<?= $url('/projects/' . $project['id'] . '/edit') ?>" aria-label="Modifier" data-tooltip="Modifier"><?= $render('icon', ['icon' => 'edit']) ?></a>
+  <a class="button danger icon-action tooltip" href="<?= $url('/projects/' . $project['id'] . '/delete') ?>" aria-label="Supprimer" data-tooltip="Supprimer"><?= $render('icon', ['icon' => 'delete']) ?></a>
   <a href="<?= $url('/tasks', ['project' => $project['name']]) ?>">Voir les tâches du projet</a>
   <a href="<?= $url('/projects') ?>">Retour aux projets</a>
 </p>

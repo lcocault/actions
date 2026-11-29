@@ -273,7 +273,7 @@ final class PortalTasksActionsTest extends DbTestCase
     {
         $body = $this->get('/tasks/' . $id)->body;
         preg_match('#<section aria-labelledby="h-status">(.*?)</section>#s', $body, $m);
-        preg_match_all('#(?:<button type="submit">|<a class="button"[^>]*>)([^<]+)<#', $m[1], $buttons);
+        preg_match_all('#<(?:button|a)\b[^>]*aria-label="([^"]+)"#', $m[1], $buttons);
 
         return $buttons[1];
     }
@@ -363,7 +363,7 @@ final class PortalTasksActionsTest extends DbTestCase
         self::assertStringContainsString('name="starts_at" value="2099-01-01T11:00:00.000000+01:00"', $detail);
         self::assertStringContainsString('action="/tasks/' . $id . '/unschedule"', $detail);
         $list = $this->get('/tasks')->body;
-        self::assertStringContainsString('status-scheduled">Planifiée</span>', $list);
+        self::assertStringContainsString('aria-label="Planifiée" data-tooltip="Planifiée"', $list);
         self::assertStringContainsString('Du 01/01/2099 11:00:00 +01:00 au 01/01/2099 12:00:00 +01:00', $list);
 
         $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
