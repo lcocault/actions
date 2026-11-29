@@ -112,6 +112,7 @@ header.site nav a[aria-current="page"] {
   background: var(--color-navigation-hover);
   color: var(--color-navigation-text-active);
   font-weight: var(--font-weight-emphasis);
+  box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-navigation-text-active);
 }
 header.site nav form { display: flex; align-items: center; }
 header.site button { border-color: var(--color-button-text); }
@@ -124,13 +125,16 @@ a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visibl
   outline: var(--border-width-focus) solid var(--color-focus);
   outline-offset: 2px;
 }
-header.site a:focus-visible, header.site button:focus-visible {
+header.site a:focus-visible, header.site button:focus-visible, .skip:focus-visible {
   box-shadow: 0 0 0 var(--border-width-focus) var(--color-focus);
   outline: var(--border-width-focus) solid var(--color-focus-outer);
   outline-offset: var(--border-width-focus);
 }
+header.site nav a[aria-current="page"]:focus-visible {
+  box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-navigation-text-active), 0 0 0 var(--border-width-focus) var(--color-focus);
+}
 .skip { position: absolute; left: -999px; top: 0; background: var(--color-surface); padding: var(--space-2) var(--space-4); z-index: 10; }
-.skip:focus { left: 0; }
+.skip:focus { left: var(--space-2); top: var(--space-2); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 table { width: 100%; border-collapse: collapse; background: var(--color-surface); }

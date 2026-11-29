@@ -13,8 +13,8 @@ Toutes les couleurs du portail sont des variables `:root`; les gabarits n’en d
 | `text`, `text-secondary` | `#241B33`, `#5D5370` | Texte courant et indications |
 | `accent`, `button-text` | `#6B3FA0`, `#FFFFFF` | Liens, boutons principaux et texte de ces boutons |
 | `header-background`, `header-text` | `#3B1F5C`, `#F3ECFB` | Bandeau, marque et liens de navigation |
-| `navigation-hover`, `navigation-text-active` | `#5B3488`, `#FFFFFF` | Survol et page courante (`aria-current`) |
-| `focus`, `focus-outer` | `#C026D3`, `#FFFFFF` | Focus clavier, anneau externe blanc dans le bandeau |
+| `navigation-hover`, `navigation-text-active` | `#5B3488`, `#FFFFFF` | Survol et page courante (`aria-current`), anneau intérieur de page courante |
+| `focus`, `focus-outer` | `#C026D3`, `#FFFFFF` | Focus clavier, anneau externe blanc dans le bandeau et sur le lien d’évitement |
 | `danger` | `#B91C1C` | Bouton de suppression, bordure de champ invalide |
 | `success-background`, `success-text` | `#E3F3E6`, `#14522A` | Message de succès |
 | `error-background`, `error-text` | `#FBE6E6`, `#7A1013` | Message/récapitulatif d’erreur et texte d’erreur |
@@ -39,9 +39,9 @@ La police de corps utilise la pile système; taille de base `1rem`, interligne `
 - **Importance** : une, deux ou trois barres pour Mineure, Majeure et Critique, avec libellé visible; les barres sont décoratives.
 - **Date butée** : « En retard » avant le jour courant, « Aujourd’hui » le jour même; comparaison selon le jour `Europe/Paris` fourni par le portail.
 - **Catégorie** : pictogramme décoratif et libellé Pro ou Perso; catégorie héritée du projet. Les mêmes badges servent dans l’agenda.
-- **Navigation** : page courante signalée par `aria-current="page"`; fond et texte changent au survol. Les liens du contenu restent soulignés. Le bouton de déconnexion conserve son fond accent et reçoit une bordure blanche sur le bandeau sombre.
+- **Navigation** : page courante signalée par `aria-current="page"` et un anneau blanc intérieur de 2 px, même au survol ou au focus; le survol seul change le fond et le texte mais ne reçoit pas cet anneau. Les liens de navigation restent sans soulignement, ceux du contenu restent soulignés. Le bouton de déconnexion conserve son fond accent et reçoit une bordure blanche sur le bandeau sombre.
 - **Projet** : la colonne conserve les retours à la ligne entre mots, sans couper les mots.
-- **Focus** : sur les surfaces claires, contour magenta de 3 px décalé de 2 px. Dans le bandeau, anneau magenta intérieur de 3 px et contour blanc externe de 3 px, y compris pour Déconnexion. Le blanc adjacent au bandeau garantit le contraste là où le magenta seul ne suffit pas.
+- **Focus** : sur les surfaces claires, contour magenta de 3 px décalé de 2 px. Dans le bandeau et sur le lien d’évitement, anneau magenta intérieur de 3 px et contour blanc externe de 3 px, y compris pour Déconnexion. Le lien d’évitement apparaît à 8 px des bords au focus pour ne pas couper son indicateur. Le blanc adjacent au bandeau garantit le contraste là où le magenta seul ne suffit pas.
 
 ## Contrastes
 
@@ -71,6 +71,7 @@ Luminance relative WCAG 2.1, rapports arrondis à deux décimales; minimum 4,5:1
 | Focus magenta / surface; fond général; en-tête de tableau | 4,54:1; 4,19:1; 3,85:1 |
 | Focus magenta / fonds succès; erreur; avertissement | 4,09:1; 3,94:1; 4,27:1 |
 | Focus blanc externe / bandeau; navigation courante; bouton accent | 13,67:1; 9,16:1; 7,38:1 |
+| Anneau blanc intérieur de page courante / son fond; bandeau | 9,16:1; 13,67:1 |
 | Bordure blanche de Déconnexion / bandeau; bouton accent | 13,67:1; 7,38:1 |
 
-Le magenta seul ne suffit pas sur le bandeau (2,90:1) ni sur la navigation courante (1,95:1). L’anneau blanc externe contraste avec le fond adjacent et avec le magenta (4,71:1). Les séparateurs et barres inactives sont décoratifs; les libellés, pictogrammes et messages explicites portent l’information.
+Le magenta seul ne suffit pas sur le bandeau (2,90:1) ni sur la navigation courante (1,95:1). L’anneau blanc externe contraste avec le fond adjacent et avec le magenta (4,71:1), notamment lorsque le lien d’évitement recouvre le bandeau. Le fond de page courante seul ne contraste qu’à 1,49:1 avec le bandeau; son anneau intérieur blanc fournit le repère contrasté, indépendamment du focus. Les séparateurs et barres inactives sont décoratifs; les libellés, pictogrammes et messages explicites portent l’information.

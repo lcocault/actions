@@ -63,7 +63,8 @@ final class PortalPaletteTest extends TestCase
         foreach ([
             'field-border' => ['surface', 'background'],
             'focus' => ['surface', 'background', 'table-heading', 'success-background', 'error-background', 'warning-background'],
-            'focus-outer' => ['header-background', 'navigation-hover', 'accent'],
+            'focus-outer' => ['header-background', 'navigation-hover', 'accent', 'focus'],
+            'navigation-text-active' => ['header-background', 'navigation-hover'],
         ] as $foreground => $backgrounds) {
             foreach ($backgrounds as $background) {
                 self::assertGreaterThanOrEqual(3.0, self::contrast($colors[$foreground], $colors[$background]), "$foreground / $background");
@@ -77,7 +78,10 @@ final class PortalPaletteTest extends TestCase
         self::assertSame(1, preg_match('/header\.site\s*\{[^}]*background:\s*var\(--color-header-background\)/s', $css));
         self::assertSame(1, preg_match('/header\.site nav a\s*\{[^}]*color:\s*var\(--color-header-text\)/s', $css));
         self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]\s*\{[^}]*background:\s*var\(--color-navigation-hover\);[^}]*color:\s*var\(--color-navigation-text-active\)/s', $css));
-        self::assertSame(1, preg_match('/header\.site a:focus-visible, header\.site button:focus-visible\s*\{[^}]*box-shadow:[^;]*var\(--color-focus\);[^}]*outline:[^;]*var\(--color-focus-outer\)/s', $css));
+        self::assertSame(1, preg_match('/header\.site a:focus-visible, header\.site button:focus-visible, \.skip:focus-visible\s*\{[^}]*box-shadow:[^;]*var\(--color-focus\);[^}]*outline:[^;]*var\(--color-focus-outer\);[^}]*outline-offset:\s*var\(--border-width-focus\)/s', $css));
+        self::assertSame(1, preg_match('/\.skip:focus\s*\{\s*left:\s*var\(--space-2\);\s*top:\s*var\(--space-2\)/', $css));
+        self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]\s*\{[^}]*box-shadow:\s*inset 0 0 0 var\(--border-width-strong\) var\(--color-navigation-text-active\)/s', $css));
+        self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]:focus-visible\s*\{[^}]*box-shadow:\s*inset 0 0 0 var\(--border-width-strong\) var\(--color-navigation-text-active\),\s*0 0 0 var\(--border-width-focus\) var\(--color-focus\)/s', $css));
         self::assertSame(1, preg_match('/button, \.button\s*\{[^}]*background:\s*var\(--color-accent\); color:\s*var\(--color-button-text\)/s', $css));
         self::assertSame(1, preg_match('/header\.site button\s*\{[^}]*border-color:\s*var\(--color-button-text\)/s', $css));
         self::assertSame(1, preg_match('/\.button\.danger, button\.danger\s*\{[^}]*color:\s*var\(--color-button-text\)/s', $css));
