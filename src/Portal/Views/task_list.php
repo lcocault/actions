@@ -1,6 +1,6 @@
 <h1>Tâches</h1>
 
-<details class="filters-panel">
+<details class="filters-panel"<?= $e($isFiltered ? ' open' : '') ?>>
 <summary>Filtres</summary>
 <form method="get" action="<?= $url('/tasks') ?>" class="filters" aria-label="Filtres de la liste">
   <div class="field">
@@ -47,7 +47,6 @@
       <option value="<?= $e($code) ?>"<?= $e($filters['urgency'] === $code ? ' selected' : '') ?>><?= $e($label) ?></option>
 <?php endforeach; ?>
     </select>
-    <p class="hint" id="h-urgency">Ne concerne que les tâches non terminées ayant une date butée.</p>
   </div>
   <div class="field check">
     <input type="checkbox" id="f-no-due-date" name="no_due_date" value="1"<?= $e($filters['no_due_date'] ? ' checked' : '') ?>>
@@ -59,10 +58,11 @@
   </div>
   <div class="actions">
     <button type="submit">Filtrer</button>
-<?php if ($isFiltered): ?>
-    <a href="<?= $url('/tasks') ?>">Réinitialiser les filtres</a>
-<?php endif; ?>
   </div>
+<?php if ($isFiltered): ?>
+  <a class="filters-reset" href="<?= $url('/tasks') ?>">Réinitialiser les filtres</a>
+<?php endif; ?>
+  <p class="hint" id="h-urgency">Ne concerne que les tâches non terminées ayant une date butée.</p>
 </form>
 </details>
 
@@ -81,7 +81,7 @@
 <?php if ($tasks === []): ?>
 <p class="empty"><?= $e($isFiltered ? 'Aucune tâche ne correspond aux filtres.' : 'Aucune tâche.') ?></p>
 <?php else: ?>
-<table>
+<table class="task-list">
   <caption class="visually-hidden">Liste des tâches</caption>
   <thead>
     <tr>
@@ -103,10 +103,21 @@
         <br><?= $render('status_badge', ['status' => 'scheduled']) ?>
         <br><span>Du <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_start_at'])) ?> au <?= $e(\Actions\Portal\Labels::scheduleDateTime($task['scheduled_end_at'])) ?></span>
 <?php endif; ?>
+        <details class="task-secondary">
+          <summary>Autres informations</summary>
+          <dl>
+            <dt>Catégorie (selon le projet)</dt><dd><?= $render('category_badge', ['category' => $task['category']]) ?></dd>
+            <dt>Projet</dt><dd><span class="project-name" tabindex="0"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></span></dd>
+            <dt>Importance</dt><dd><?= $render('importance_badge', ['importance' => $task['importance']]) ?></dd>
+            <dt>État</dt><dd><?= $e(\Actions\Portal\Labels::status($task['status'])) ?></dd>
+            <dt>Date butée</dt><dd><?php if ($task['due_date'] !== null): ?><?= $render('due_date', ['date' => $task['due_date'], 'today' => $today]) ?><?php else: ?>Aucune<?php endif; ?></dd>
+            <dt>Périodicité</dt><dd><?= $e($task['recurrence'] === null ? 'Aucune' : \Actions\Portal\Labels::recurrence($task['recurrence'])) ?></dd>
+          </dl>
+        </details>
       </td>
       <td class="col-extra"><?= $render('category_badge', ['category' => $task['category'], 'compact' => true]) ?></td>
-      <td class="col-extra col-project"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></td>
-      <td class="col-extra"><?= $render('importance_badge', ['importance' => $task['importance']]) ?></td>
+      <td class="col-extra col-project"><span class="project-name" tabindex="0"><?php if (isset($projectIds[$task['project']])): ?><a href="<?= $url('/projects/' . $projectIds[$task['project']]) ?>"><?= $e($task['project']) ?></a><?php else: ?><?= $e($task['project']) ?><?php endif; ?></span></td>
+      <td class="col-extra"><?= $render('importance_badge', ['importance' => $task['importance'], 'compact' => true]) ?></td>
       <td class="col-extra"><?= $render('status_badge', ['status' => $task['status']]) ?></td>
       <td class="col-extra"><?php if ($task['due_date'] !== null): ?><?= $render('due_date', ['date' => $task['due_date'], 'today' => $today]) ?><?php endif; ?></td>
       <td class="col-extra"><?= $e(\Actions\Portal\Labels::recurrence($task['recurrence'])) ?></td>

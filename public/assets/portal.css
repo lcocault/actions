@@ -40,27 +40,28 @@
   --color-due-overdue: #B91C1C;
   --color-due-today: #A14A00;
   --font-family-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-size-small: .9rem;
-  --font-size-base: 1rem;
-  --font-size-brand: 1.15rem;
-  --font-size-subheading: 1.2rem;
-  --font-size-heading: 1.6rem;
-  --font-size-matrix-effort: .75em;
+  --font-size-small: .8125rem;
+  --font-size-base: .9375rem;
+  --font-size-brand: 1.05rem;
+  --font-size-subheading: 1.1rem;
+  --font-size-heading: 1.4rem;
+  --font-size-matrix-effort: .8125rem;
   --font-size-touch-min: 16px;
-  --line-height-body: 1.5;
+  --line-height-body: 1.4;
   --font-weight-normal: 400;
   --font-weight-emphasis: 600;
   --font-weight-bold: 700;
   --space-1: .25rem;
-  --space-2: .5rem;
-  --space-3: .75rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-7: 1.75rem;
-  --space-8: 2rem;
-  --space-control-block: .4rem;
-  --space-button-block: .45rem;
-  --space-button-inline: .9rem;
+  --space-2: .375rem;
+  --space-3: .5rem;
+  --space-4: .75rem;
+  --space-6: 1rem;
+  --space-7: 1.25rem;
+  --space-8: 1.5rem;
+  --space-control-block: .3rem;
+  --space-button-block: .35rem;
+  --space-button-inline: .75rem;
+  --size-compact-target: 28px;
   --space-small-indent: 1.25rem;
   --space-priority-gap: 2px;
   --space-priority-width: .3rem;
@@ -121,7 +122,7 @@ main { max-width: var(--layout-content-width); margin: 0 auto; padding: var(--sp
 h1 { font-size: var(--font-size-heading); margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
 h2 { font-size: var(--font-size-subheading); margin: var(--space-7) 0 var(--space-2); }
 a { color: var(--color-accent); }
-a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .icon-badge:focus-visible {
+a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .icon-badge:focus-visible, .project-name:focus-visible {
   outline: var(--border-width-focus) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -140,9 +141,15 @@ header.site nav a[aria-current="page"]:focus-visible {
 table { width: 100%; border-collapse: collapse; background: var(--color-surface); }
 th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border-width) solid var(--color-border); vertical-align: top; }
 th { background: var(--color-table-heading); }
+.task-list thead th { position: sticky; top: 0; z-index: 1; }
+.task-secondary { display: none; }
 td a { overflow-wrap: anywhere; }
+.task-list td.title > a { display: inline-block; min-width: 24px; min-height: 24px; max-width: 100%; }
 .col-project { min-width: 10rem; }
 .col-project a { overflow-wrap: normal; word-break: normal; }
+.task-list .col-project { max-width: 14rem; }
+.task-list .project-name { display: block; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+.task-list .project-name a:focus-visible { outline-offset: -3px; }
 
 .status {
   display: inline-block;
@@ -182,15 +189,17 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); align-items: end; margin-bottom: var(--space-4); padding: var(--space-4); background: var(--color-surface); border: var(--border-width) solid var(--color-border); }
 .field { margin-bottom: var(--space-4); }
-.filters .field { margin-bottom: 0; }
+.filters .field { margin-bottom: 0; min-width: 0; max-width: 100%; }
 .field.check { display: flex; gap: var(--space-2); align-items: center; }
 label { display: block; font-weight: var(--font-weight-emphasis); margin-bottom: var(--space-1); }
 .field.check label { margin: 0; font-weight: var(--font-weight-normal); }
 input[type=text], input[type=password], input[type=number], input[type=date], input[type=datetime-local], select, textarea {
   font: inherit; color: inherit; background: var(--color-surface);
+  min-height: 24px; max-width: 100%;
   padding: var(--space-control-block) var(--space-2); border: var(--border-width) solid var(--color-field-border); border-radius: var(--radius-small);
 }
 input[type=text], input[type=password], textarea { width: 100%; max-width: 40rem; }
+input[type=checkbox] { width: 24px; height: 24px; flex: none; }
 fieldset { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-border); }
 legend { font-weight: var(--font-weight-emphasis); padding: 0 var(--space-1); }
 .inline { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
@@ -203,6 +212,7 @@ legend { font-weight: var(--font-weight-emphasis); padding: 0 var(--space-1); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
 button, .button {
   font: inherit; cursor: pointer; text-decoration: none; display: inline-block;
+  min-width: 24px; min-height: 24px;
   padding: var(--space-button-block) var(--space-button-inline); border: var(--border-width) solid var(--color-accent); border-radius: var(--radius-small);
   background: var(--color-accent); color: var(--color-button-text);
 }
@@ -212,6 +222,8 @@ button, .button {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 2.75rem; min-height: 2.75rem; padding: var(--space-2);
 }
+.task-list .icon-badge { min-width: var(--size-compact-target); min-height: var(--size-compact-target); padding: 3px; }
+.importance-badge.icon-badge .priority-meter { margin: 0; }
 .tooltip::after {
   content: attr(data-tooltip); position: fixed; z-index: 20;
   bottom: var(--space-4); left: 50%; transform: translateX(-50%);
@@ -235,17 +247,29 @@ button, .button {
 .error-summary ul { margin: 0; padding-left: var(--space-small-indent); }
 .error-summary a { color: var(--color-error-text); }
 .empty { padding: var(--space-4); background: var(--color-surface); border: var(--border-width) var(--border-style-empty) var(--color-border); }
-.filter-summary { color: var(--color-text-secondary); }
+.filter-summary { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+
+@media (max-width: 48rem) {
+  /* Les colonnes secondaires sont reprises dans un panneau accessible par ligne. */
+  .task-list { table-layout: fixed; }
+  .col-extra { display: none; }
+  .task-secondary { display: block; padding: 0 var(--space-3) var(--space-2); }
+  .task-secondary summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+  .task-secondary summary::before { content: "▸"; margin-right: var(--space-2); }
+  .task-secondary[open] summary::before { content: "▾"; }
+  .task-secondary dl { grid-template-columns: max-content minmax(0, 1fr); padding-bottom: var(--space-2); }
+  .task-secondary dd { min-width: 0; }
+  .task-secondary dd a { display: inline-block; min-height: 44px; padding: 11px 0; overflow-wrap: normal; }
+  td.title { padding: 0; }
+  .task-list td.title > a { display: flex; align-items: center; min-height: 44px; padding: var(--space-2) var(--space-3); }
+  .task-list .icon-badge { min-width: 44px; min-height: 44px; }
+}
 
 @media (max-width: 40rem) {
   main { padding: var(--space-4); }
   dl { grid-template-columns: 1fr; }
+  .task-secondary dl { grid-template-columns: minmax(0, 1fr); }
   dt { margin-top: var(--space-2); }
-
-  /* MO4 : seule la colonne Titre reste affichée (les données restent dans le HTML). */
-  .col-extra { display: none; }
-  td.title { padding: 0; }
-  td.title a { display: flex; align-items: center; padding: var(--space-2) var(--space-3); }
 
   /* Navigation tactile */
   header.site { padding: var(--space-2) var(--space-4); gap: var(--space-1) var(--space-4); }
@@ -277,22 +301,31 @@ table.matrix th[scope=row] { white-space: nowrap; }
 table.matrix caption { text-align: left; font-weight: var(--font-weight-emphasis); padding: var(--space-2) 0; }
 table.matrix td.num { text-align: center; font-weight: var(--font-weight-emphasis); }
 table.matrix td.num a, table.matrix td.num > span, .outside .num {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem;
+  display: inline-flex; align-items: center; justify-content: center; min-width: var(--size-compact-target); min-height: var(--size-compact-target);
 }
 table.matrix td.num a { flex-direction: column; }
 table.matrix .effort { font-size: var(--font-size-matrix-effort); font-weight: var(--font-weight-normal); white-space: nowrap; }
 .outside { padding-left: 1.1rem; }
 .outside .num { font-weight: var(--font-weight-emphasis); }
 
-/* Filtres de la liste : panneau <details> (replié par défaut). Au-dessus du seuil mobile ils sont visibles sans clic
-   quand le navigateur sait écraser ::details-content; sinon le résumé « Filtres » reste cliquable à toutes les largeurs. */
+/* Les filtres restent utilisables sans script, ouverts si un filtre est actif. */
 .filters-panel { margin-bottom: var(--space-4); }
 .filters-panel > summary { cursor: pointer; display: flex; align-items: center; min-height: 2.75rem; font-weight: var(--font-weight-emphasis); }
+.filters-panel > summary::before { content: "▸"; margin-right: var(--space-2); }
+.filters-panel[open] > summary::before { content: "▾"; }
 .filters-panel .filters { margin-bottom: 0; }
-td.title a { display: block; min-height: 2.75rem; }
-@media not all and (max-width: 40rem) {
-  @supports selector(::details-content) {
-    .filters-panel > summary { display: none; }
-    .filters-panel::details-content { content-visibility: visible; }
+@media (min-width: 60rem) {
+  .filters-panel .filters {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto minmax(0, 1.1fr);
+    gap: var(--space-2);
   }
+  .filters-panel select { width: 100%; }
+  .filters-panel .field.check { align-items: flex-end; }
+  .filters-panel .filters-reset { display: flex; align-items: center; min-height: 24px; }
+  .filters-panel .hint { grid-column: 1 / -1; }
+  .task-details { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  table.matrix td.num a, table.matrix td.num > span, .outside .num { min-width: 44px; min-height: 44px; }
 }

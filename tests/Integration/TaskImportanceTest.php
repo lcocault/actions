@@ -541,16 +541,16 @@ final class TaskImportanceTest extends DbTestCase
         self::assertSame(0, $this->rows());
     }
 
-    public function testPortalListAndDetailShowImportanceAsText(): void
+    public function testPortalListAndDetailShowAccessibleImportance(): void
     {
         $this->make(['title' => 'Urgente', 'importance' => 'Critique']);
         $this->make(['title' => 'Banale']);
         $list = $this->portalGet('/tasks')->body;
         self::assertMatchesRegularExpression('#<th scope="col" class="col-extra">Importance</th>#', $list);
-        self::assertMatchesRegularExpression('#<td class="col-extra">Critique</td>#', $list);
-        self::assertMatchesRegularExpression('#<td class="col-extra">Mineure</td>#', $list);
+        self::assertStringContainsString('aria-label="Critique" data-tooltip="Critique"', $list);
+        self::assertStringContainsString('aria-label="Mineure" data-tooltip="Mineure"', $list);
         $detail = $this->portalGet('/tasks/1')->body;
-        self::assertMatchesRegularExpression('#<dt>Importance</dt>\s*<dd>Critique</dd>#', $detail);
+        self::assertMatchesRegularExpression('#<dt>Importance</dt>\s*<dd>.*?Critique\s*</span></dd>#s', $detail);
     }
 
     public function testPortalFilter(): void
