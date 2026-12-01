@@ -36,11 +36,12 @@ final class AgendaGrid
                 }
                 $item['display_start'] = self::display($from->setTimezone($this->zone));
                 $item['display_end'] = self::display($to->setTimezone($this->zone));
+                $item['compact_start'] = $from->setTimezone($this->zone)->format('H:i');
+                $item['compact_end'] = $to->setTimezone($this->zone)->format('H:i');
                 $item['before'] = $from < $day;
                 $item['after'] = $to > $end;
                 $item['outside_before'] = $segmentStart < $windowStart;
                 $item['outside_after'] = $segmentEnd > $windowEnd;
-                $item['number'] = count($entries) + 1;
                 $entries[] = $item;
                 if ($item['outside_before']) {
                     $early[] = $item;
@@ -67,7 +68,6 @@ final class AgendaGrid
                 'date' => $day->format('d/m/Y'), 'name' => ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'][$i],
                 'items' => $entries, 'early' => $early, 'late' => $late, 'blocks' => $blocks,
                 'height' => self::minutes($windowStart, $windowEnd),
-                'width' => max(300, 190 + 56 * count($blocks)),
                 'ticks' => $this->ticks($day, $windowStart, $windowEnd), 'now' => $marker,
             ];
         }
@@ -163,8 +163,8 @@ final class AgendaGrid
             $columns = max(array_column($group, 'column')) + 1;
             foreach ($group as $entry) {
                 $blocks[] = [
-                    'item' => $entry['item'], 'x' => 130 + 170 * $entry['column'] / $columns,
-                    'width' => 170 / $columns, 'y' => self::minutes($windowStart, $entry['start']),
+                    'item' => $entry['item'], 'x' => 32 + 68 * $entry['column'] / $columns,
+                    'width' => 68 / $columns, 'y' => self::minutes($windowStart, $entry['start']),
                     'height' => self::minutes($entry['start'], $entry['end']),
                 ];
             }

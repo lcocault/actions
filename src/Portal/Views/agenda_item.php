@@ -1,5 +1,4 @@
 <li>
-  <span><?= $e($item['number']) ?>.</span>
 <?php if ($item['type'] === 'task'): ?>
 <?php if ($link ?? true): ?>
   <a href="<?= $url('/tasks/' . $item['id']) ?>"><?= $e($item['title']) ?></a>

@@ -56,8 +56,8 @@ final class AgendaGridTest extends TestCase
             $this->item('d', '2026-03-23T09:00:00Z', '2026-03-23T09:30:00Z', 4),
         ];
         $blocks = (new AgendaGrid())->days(new AgendaWeek('2026-W13'), $items, new \DateTimeImmutable('2020-01-01'))[0]['blocks'];
-        self::assertEquals([130, 215, 130, 130], array_column($blocks, 'x'));
-        self::assertEquals([85, 85, 85, 170], array_column($blocks, 'width'));
+        self::assertEquals([32, 66, 32, 32], array_column($blocks, 'x'));
+        self::assertEquals([34, 34, 34, 68], array_column($blocks, 'width'));
         self::assertSame([60.0, 90.0, 120.0, 180.0], array_column($blocks, 'y'));
         self::assertSame([60.0, 60.0, 60.0, 30.0], array_column($blocks, 'height'));
     }
@@ -126,12 +126,13 @@ final class AgendaGridTest extends TestCase
         self::assertStringContainsString('.agenda-grid-scroll { display: none; }', $css);
     }
 
-    public function testOverlappingLeadersAreDistinctAndDrawnAboveBlocks(): void
+    public function testCompactLabelsAndDayLinksReplaceLeadersAndNumbers(): void
     {
         $days = (new AgendaGrid())->days(new AgendaWeek('2026-W13'), [
             $this->item('premier', '2026-03-23T07:00:00Z', '2026-03-23T08:00:00Z'),
             $this->item('second', '2026-03-23T07:00:00Z', '2026-03-23T08:00:00Z', 2),
             $this->item('micro', '2026-03-23T07:00:00Z', '2026-03-23T07:00:00.000001Z', 3),
+            $this->item('lisible', '2026-03-23T09:00:00Z', '2026-03-23T10:00:00Z', 4),
         ], new \DateTimeImmutable('2020-01-01'));
         $html = (new View())->render('agenda', [
             'week' => '2026-W13', 'start' => '23/03/2026', 'last' => '29/03/2026',
@@ -139,17 +140,68 @@ final class AgendaGridTest extends TestCase
             'category' => '', 'empty' => false, 'days' => $days,
         ]);
         $svg = substr($html, strpos($html, '<svg'), strpos($html, '</svg>') - strpos($html, '<svg'));
-        self::assertGreaterThan(strrpos($svg, 'class="agenda-block"'), strpos($svg, 'class="agenda-leader"'));
-        preg_match_all('/<path class="agenda-leader" d="([^"]+)"/', $svg, $matches);
-        self::assertCount(3, $matches[1]);
-        foreach ($days[0]['blocks'] as $index => $block) {
-            $x1 = 144 + 56 * $index;
-            $x2 = $block['x'] + $block['width'] / 2;
-            $y2 = $block['y'] + 22 + $block['height'] / 2;
-            self::assertSame('M ' . $x1 . ' 18 Q ' . $x1 . ' ' . ((18 + $y2) / 2) . ' ' . $x2 . ' ' . $y2, $matches[1][$index]);
-            self::assertStringContainsString('>' . $block['item']['number'] . '</text>', $svg);
-        }
-        self::assertCount(3, array_unique($matches[1]));
+        self::assertStringNotContainsString('<path', $svg);
+        self::assertStringNotContainsString('agenda-marker', $html);
+        self::assertStringNotContainsString('agenda-leader', $html);
+        self::assertStringContainsString('10:00–<wbr/>11:00', $svg);
+        self::assertStringContainsString('<span class="agenda-block-signal">Retard</span><span class="agenda-block-signal">Pro</span>', $svg);
+        self::assertStringContainsString('premier', $svg);
+        self::assertStringContainsString('lisible', $svg);
+        self::assertStringNotContainsString('micro', $svg);
+        self::assertStringContainsString('href="#agenda-day-0">Voir la liste du Lundi 23/03/2026</a>', $html);
+        self::assertStringContainsString('<section id="agenda-day-0">', $html);
+        self::assertStringContainsString('href="/tasks/3">micro</a>', $html);
+        self::assertStringNotContainsString('viewBox=', $svg);
+        self::assertStringContainsString('width="100%"', $svg);
+    }
+
+    public function testMultidayCompactLabelsUseRealTimesAndContinuationMarkers(): void
+    {
+        $item = $this->item('Longue réunion', '2026-03-22T21:15:00Z', '2026-03-24T11:45:00Z');
+        $item['type'] = 'meeting';
+        $item['category'] = 'Perso';
+        $item['conflict'] = true;
+        unset($item['schedule_overdue']);
+        $days = (new AgendaGrid())->days(new AgendaWeek('2026-W13'), [$item], new \DateTimeImmutable('2020-01-01'));
+        $html = (new View())->render('agenda', [
+            'week' => '2026-W13', 'start' => '23/03/2026', 'last' => '29/03/2026',
+            'previous' => null, 'next' => null, 'current' => '2026-W13',
+            'category' => '', 'empty' => false, 'days' => $days,
+        ]);
+        self::assertStringContainsString('22:15–<wbr/>12:45</span><br/>← Longue réunion →', $html);
+        self::assertStringContainsString('<span class="agenda-block-signal">Conflit</span><span class="agenda-block-signal">Perso</span>', $html);
+        self::assertStringContainsString('Commence avant ce jour', $html);
+        self::assertStringContainsString('Continue après ce jour', $html);
+        self::assertStringContainsString('22/03/2026 22:15:00.000000 UTC+01:00', $html);
+        self::assertStringContainsString('24/03/2026 12:45:00.000000 UTC+01:00', $html);
+    }
+
+    public function testOverlappingLabelsPrioritizeSignalsAndRetainFallback(): void
+    {
+        $longTitle = str_repeat('titre', 80);
+        $meeting = $this->item($longTitle, '2026-03-23T07:00:00Z', '2026-03-23T11:00:00Z');
+        $meeting['type'] = 'meeting';
+        $meeting['category'] = 'Perso';
+        $meeting['conflict'] = true;
+        unset($meeting['schedule_overdue']);
+        $task = $this->item('tâche', '2026-03-23T07:00:00Z', '2026-03-23T11:00:00Z', 2);
+        $days = (new AgendaGrid())->days(new AgendaWeek('2026-W13'), [$meeting, $task], new \DateTimeImmutable('2020-01-01'));
+        $html = (new View())->render('agenda', [
+            'week' => '2026-W13', 'start' => '23/03/2026', 'last' => '29/03/2026',
+            'previous' => null, 'next' => null, 'current' => '2026-W13',
+            'category' => '', 'empty' => false, 'days' => $days,
+        ]);
+        $svg = substr($html, strpos($html, '<svg'), strpos($html, '</svg>') - strpos($html, '<svg'));
+        self::assertEquals([34, 34], array_column($days[0]['blocks'], 'width'));
+        self::assertSame(2, substr_count($svg, '<foreignObject'));
+        self::assertStringContainsString('<span class="agenda-block-signal">Conflit</span><span class="agenda-block-signal">Perso</span>', $svg);
+        self::assertStringContainsString('<span class="agenda-block-signal">Retard</span><span class="agenda-block-signal">Pro</span>', $svg);
+        self::assertLessThan(strpos($svg, $longTitle), strpos($svg, '>Conflit</span>'));
+        self::assertStringContainsString($longTitle . ' — Réunion', $html);
+        self::assertStringContainsString('href="/tasks/2">tâche</a>', $html);
+        $css = (string) file_get_contents(__DIR__ . '/../../public/assets/portal.css');
+        self::assertStringContainsString('container-type: inline-size', $css);
+        self::assertStringContainsString('@container (max-width: 44px) { .agenda-block-label { display: none; } }', $css);
     }
 
     public function testOutsideListsAreVisualOnlyAndDetailsKeepSignalsAndOneLink(): void
