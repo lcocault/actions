@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="<?= $e($theme ?? 'auto') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="<?= $url('/assets/portal.css') ?>">
 </head>
 <body>
+<header class="site">
+  <a class="brand" href="<?= $url('/login') ?>">Actions</a>
+  <?= $render('theme_form', ['csrf' => $csrf, 'theme' => $theme ?? 'auto', 'returnPath' => $returnPath ?? '']) ?>
+</header>
 <main id="contenu">
   <h1>Connexion</h1>
 <?php if ($message !== ''): ?>

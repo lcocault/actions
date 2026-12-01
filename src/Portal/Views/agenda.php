@@ -56,6 +56,7 @@
 <?php endif; ?>
 <?php endforeach; ?>
 <?php if ($day['now'] !== null && $day['now']['position'] === 'inside'): ?>
+        <line class="agenda-now-halo" x1="32%" y1="<?= $e($day['now']['y']) ?>" x2="100%" y2="<?= $e($day['now']['y']) ?>"/>
         <line class="agenda-now-line" x1="32%" y1="<?= $e($day['now']['y']) ?>" x2="100%" y2="<?= $e($day['now']['y']) ?>"/>
 <?php endif; ?>
         </g>

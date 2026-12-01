@@ -107,6 +107,7 @@ final class Bootstrap
                 portalPasswordHash: $config->portalPasswordHash,
                 agenda: $agenda,
                 now: $now,
+                secure: $https,
             ),
             new RestAdapter(
                 $diagnostic,
