@@ -665,7 +665,7 @@ final class PortalTasksTest extends DbTestCase
     {
         $this->seed();
         foreach ([$this->get('/tasks'), $this->get('/tasks/new'), $this->get('/tasks/1'), $this->get('/tasks/999'), $this->post('/tasks', [], withToken: false)] as $r) {
-            self::assertSame("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->headers['Content-Security-Policy']);
+            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", $r->headers['Content-Security-Policy']);
             self::assertSame('nosniff', $r->headers['X-Content-Type-Options']);
             self::assertSame('same-origin', $r->headers['Referrer-Policy'], 'no-referrer ferait envoyer Origin: null par des navigateurs');
             self::assertSame('no-store', $r->headers['Cache-Control']);

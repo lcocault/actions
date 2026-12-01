@@ -349,26 +349,26 @@ final class PortalTasksActionsTest extends DbTestCase
         self::assertStringContainsString('name="starts_at"', $form);
         self::assertStringContainsString('name="ends_at"', $form);
         self::assertStringContainsString('name="_csrf" value="' . $this->session->csrfToken() . '"', $form);
-        self::assertStringNotContainsString('<script', $form);
+        self::assertStringContainsString('type="datetime-local" step="any"', $form);
 
         $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
-            'starts_at' => '2099-01-01T10:00:00Z',
-            'ends_at' => '2099-01-01T11:00:00Z',
+            'starts_at' => '2099-01-01T11:00',
+            'ends_at' => '2099-01-01T12:00',
         ]), '/tasks/' . $id);
         $scheduled = $this->service->get($id);
         self::assertSame('scheduled', $scheduled['status']);
         self::assertSame('2099-01-01T10:00:00.000000Z', $scheduled['scheduled_start_at']);
         $detail = $this->get('/tasks/' . $id)->body;
         self::assertStringContainsString('Plage planifiée : du 01/01/2099 11:00:00 +01:00 au 01/01/2099 12:00:00 +01:00.', $detail);
-        self::assertStringContainsString('name="starts_at" value="2099-01-01T11:00:00.000000+01:00"', $detail);
+        self::assertStringContainsString('value="2099-01-01T11:00"', $detail);
         self::assertStringContainsString('action="/tasks/' . $id . '/unschedule"', $detail);
         $list = $this->get('/tasks')->body;
         self::assertStringContainsString('aria-label="Planifiée" data-tooltip="Planifiée"', $list);
         self::assertStringContainsString('Du 01/01/2099 11:00:00 +01:00 au 01/01/2099 12:00:00 +01:00', $list);
 
         $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
-            'starts_at' => '2099-01-01T12:00:00Z',
-            'ends_at' => '2099-01-01T13:00:00Z',
+            'starts_at' => '2099-01-01T13:00',
+            'ends_at' => '2099-01-01T14:00',
         ]), '/tasks/' . $id);
         self::assertSame('2099-01-01T12:00:00.000000Z', $this->service->get($id)['scheduled_start_at']);
         $this->assertRedirect($this->post('/tasks/' . $id . '/unschedule'), '/tasks/' . $id);
@@ -384,37 +384,109 @@ final class PortalTasksActionsTest extends DbTestCase
         $invalid = $this->seed('Date invalide');
         $response = $this->post('/tasks/' . $invalid['id'] . '/schedule', [
             'starts_at' => 'pas une date',
-            'ends_at' => '2099-01-01T11:00:00Z',
+            'ends_at' => '2099-01-01T12:00',
         ]);
         $this->assertHtml($response, 422);
-        self::assertStringContainsString('Date-heure RFC 3339 avec décalage explicite attendue.', $response->body);
-        self::assertStringContainsString('value="pas une date"', $response->body);
+        self::assertStringContainsString('Saisissez une date et une heure valides à Paris', $response->body);
+        self::assertStringContainsString('pas une date</code>', $response->body);
         self::assertSame('todo', $this->service->get($invalid['id'])['status']);
 
         $first = $this->seed('Première');
         $second = $this->seed('Chevauchante');
         $this->post('/tasks/' . $first['id'] . '/schedule', [
-            'starts_at' => '2099-01-01T10:00:00Z',
-            'ends_at' => '2099-01-01T11:00:00Z',
+            'starts_at' => '2099-01-01T11:00',
+            'ends_at' => '2099-01-01T12:00',
         ]);
+        $beforeConflict = $this->snapshot();
         $conflict = $this->post('/tasks/' . $second['id'] . '/schedule', [
-            'starts_at' => '2099-01-01T10:30:00Z',
-            'ends_at' => '2099-01-01T11:30:00Z',
+            'starts_at' => '2099-01-01T11:30',
+            'ends_at' => '2099-01-01T12:30',
         ]);
         $this->assertHtml($conflict, 409);
         self::assertStringContainsString('La plage chevauche « Première » (2099-01-01T10:00:00.000000Z — 2099-01-01T11:00:00.000000Z).', $conflict->body);
         self::assertSame('todo', $this->service->get($second['id'])['status']);
+        self::assertSame($beforeConflict, $this->snapshot());
 
         $required = $this->seed('Prérequis');
         $dependent = $this->seed('Dépendante');
         $this->addLink($dependent['id'], $required['id']);
+        $beforeDependency = $this->snapshot();
         $refused = $this->post('/tasks/' . $dependent['id'] . '/schedule', [
-            'starts_at' => '2099-01-02T10:00:00Z',
-            'ends_at' => '2099-01-02T11:00:00Z',
+            'starts_at' => '2099-01-02T11:00',
+            'ends_at' => '2099-01-02T12:00',
         ]);
         $this->assertHtml($refused, 409);
         self::assertStringContainsString('La planification est incompatible avec « Prérequis » (non planifié).', $refused->body);
         self::assertSame('todo', $this->service->get($dependent['id'])['status']);
+        self::assertSame($beforeDependency, $this->snapshot());
+    }
+
+    public function testSchedulingPreservesMicrosecondsAndRejectsInvalidInputsWithoutWrites(): void
+    {
+        $task = $this->seed('Précision');
+        $path = '/tasks/' . $task['id'] . '/schedule';
+        $this->assertRedirect($this->post($path, [
+            'starts_at' => '2099-01-03T11:00:12', 'starts_at_fraction' => '000001',
+            'ends_at' => '2099-01-03T12:00:13', 'ends_at_fraction' => '123450',
+        ]), '/tasks/' . $task['id']);
+        $saved = $this->service->get($task['id']);
+        self::assertSame('2099-01-03T10:00:12.000001Z', $saved['scheduled_start_at']);
+        self::assertSame('2099-01-03T11:00:13.123450Z', $saved['scheduled_end_at']);
+        $page = $this->get('/tasks/' . $task['id'])->body;
+        self::assertStringContainsString('value="000001"', $page);
+        self::assertStringContainsString('value="123450"', $page);
+        $this->assertRedirect($this->post($path, [
+            'starts_at' => '2099-01-03T11:00:12', 'starts_at_fraction' => '000001',
+            'ends_at' => '2099-01-03T12:00:13', 'ends_at_fraction' => '123450',
+        ]), '/tasks/' . $task['id']);
+        $savedAgain = $this->service->get($task['id']);
+        self::assertSame($saved['scheduled_start_at'], $savedAgain['scheduled_start_at']);
+        self::assertSame($saved['scheduled_end_at'], $savedAgain['scheduled_end_at']);
+        $before = $this->snapshot();
+        $valid = ['starts_at' => '2099-01-03T11:00', 'starts_at_fraction' => '000000', 'ends_at' => '2099-01-03T12:00', 'ends_at_fraction' => ''];
+        foreach ([
+            ['starts_at' => '2026-03-29T02:30'],
+            ['starts_at' => '2026-10-25T02:30'],
+            ['starts_at' => '2099-01-03T11:00:00.123456'],
+            ['starts_at' => '<script>'],
+            ['starts_at' => []],
+            ['starts_at_fraction' => '123'],
+            ['starts_at_fraction' => '1234567'],
+            ['starts_at_fraction' => '12345x'],
+            ['starts_at_fraction' => []],
+            ['ends_at_fraction' => null],
+        ] as $invalid) {
+            $r = $this->post($path, $invalid + $valid);
+            $this->assertHtml($r, 422);
+            self::assertStringContainsString('role="alert"', $r->body);
+            self::assertStringContainsString('aria-invalid="true"', $r->body);
+            self::assertSame($before, $this->snapshot());
+        }
+        $r = $this->post($path, ['starts_at' => '<script>'] + $valid);
+        self::assertStringContainsString('&lt;script&gt;</code>', $r->body);
+        $r = $this->post($path, ['end_auto' => '1', 'ends_at' => '2099-01-03T12:01'] + $valid);
+        $this->assertHtml($r, 422);
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public function testPreviewAndAmbiguousExistingInstantNeverWrite(): void
+    {
+        $task = $this->seed('Ambiguë');
+        $path = '/tasks/' . $task['id'] . '/schedule';
+        $this->service->schedule($task['id'], '2026-10-25T00:30:00.000001Z', '2026-10-25T02:30:00.123456Z');
+        $before = $this->snapshot();
+        $page = $this->get('/tasks/' . $task['id'])->body;
+        self::assertStringContainsString('25/10/2026 02:30:00 +02:00', $page);
+        self::assertStringContainsString('ambiguë à Paris', $page);
+        $values = ['starts_at' => '2026-10-25T02:30', 'starts_at_fraction' => '000001', 'ends_at' => '2026-10-25T03:30', 'ends_at_fraction' => '123456'];
+        $r = $this->post($path, $values);
+        $this->assertHtml($r, 422);
+        self::assertSame($before, $this->snapshot());
+        $r = $this->post($path, ['preview' => 'recalculate', 'starts_at' => '2026-03-29T01:30'] + $values);
+        $this->assertHtml($r, 200);
+        self::assertStringContainsString('value="2026-03-29T03:30"', $r->body);
+        self::assertStringContainsString('value="000001"', $r->body);
+        self::assertSame($before, $this->snapshot());
     }
 
     public function testRefusedTransitionsLeaveTaskUntouched(): void
