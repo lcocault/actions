@@ -63,6 +63,16 @@ final class Renderer
         return $this->session->csrfToken();
     }
 
+    public function storeScheduleSnapshot(array $snapshot): string
+    {
+        return $this->session->storeScheduleSnapshot($snapshot);
+    }
+
+    public function scheduleSnapshot(string $id): ?array
+    {
+        return $this->session->scheduleSnapshot($id);
+    }
+
     /** @param array<string,mixed> $message */
     public function flash(array $message): void
     {

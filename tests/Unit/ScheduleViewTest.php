@@ -14,17 +14,29 @@ final class ScheduleViewTest extends TestCase
         $html = (new View(prefix: '/app'))->render('task_schedule', [
             'task' => ['id' => 3, 'status' => 'todo', 'estimated_minutes' => 17],
             'csrf' => 'csrf', 'scheduleError' => null,
-            'scheduleValues' => ['starts_at' => '<script>', 'starts_at_fraction' => '123', 'ends_at' => '2026-01-01T10:32:12', 'ends_at_fraction' => '123450'],
-            'scheduleErrors' => ['starts_at' => 'Date invalide', 'starts_at_fraction' => 'Fraction invalide'],
+            'scheduleValues' => ['starts_at' => '<script>', 'ends_at' => '2026-01-01T10:32'],
+            'scheduleErrors' => ['starts_at' => 'Date invalide'],
+            'scheduleForm' => 'form-id',
         ]);
         self::assertStringContainsString('role="alert"', $html);
-        self::assertStringContainsString('href="#f-schedule-starts_at_fraction"', $html);
-        self::assertStringContainsString('aria-describedby="h-schedule-fraction error-schedule-starts_at_fraction" aria-invalid="true"', $html);
+        self::assertStringContainsString('href="#f-schedule-starts_at"', $html);
+        self::assertStringContainsString('aria-describedby="h-schedule-format error-schedule-starts_at" aria-invalid="true"', $html);
+        self::assertStringContainsString('<p class="hint" id="h-schedule-format">Heures de Paris, par quart d’heure ; la fin proposée est arrondie au quart supérieur.</p>', $html);
+        self::assertSame(1, substr_count($html, 'id="h-schedule-format"'));
+        self::assertStringContainsString('aria-describedby="h-schedule-format" required', $html);
         self::assertStringContainsString('&lt;script&gt;</code>', $html);
         self::assertStringNotContainsString('value="&lt;script&gt;"', $html);
-        self::assertStringContainsString('value="123450"', $html);
+        self::assertStringNotContainsString('microsecondes', $html);
+        self::assertSame(2, substr_count($html, 'step="900"'));
+        self::assertSame(2, substr_count($html, 'min="0001-01-01T00:00"'));
+        self::assertStringNotContainsString('_fraction', $html);
+        self::assertLessThan(strpos($html, 'aria-label="Planifier"'), strpos($html, 'name="ends_at"'));
         self::assertStringContainsString('src="/app/assets/schedule.js"', $html);
+        self::assertStringContainsString('data-minutes="30"', $html);
         self::assertLessThan(strpos($html, 'name="preview"'), strpos($html, 'aria-label="Planifier"'));
         self::assertStringContainsString('formnovalidate', $html);
+        self::assertStringContainsString('name="end_auto" value=""', $html);
+        self::assertStringNotContainsString('Saisir la fin manuellement', $html);
+        self::assertSame(3, substr_count($html, 'name="preview"'));
     }
 }

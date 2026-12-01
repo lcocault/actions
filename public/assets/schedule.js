@@ -4,13 +4,12 @@
     if (!form || typeof Intl === 'undefined' || !Intl.DateTimeFormat) return;
     const start = form.querySelector('[name="starts_at"]');
     const end = form.querySelector('[name="ends_at"]');
-    const startFraction = form.querySelector('[name="starts_at_fraction"]');
-    const endFraction = form.querySelector('[name="ends_at_fraction"]');
-    const auto = form.querySelector('[name="end_auto"]');
     const manual = form.querySelector('[name="end_manual"]');
+    const failed = form.querySelector('[name="recalc_failed"]');
+    const auto = form.querySelector('[name="end_auto"]');
     const notice = form.querySelector('[data-schedule-notice]');
     const bounds = [...form.querySelectorAll('[data-bound]')];
-    if (!start || !end || !startFraction || !endFraction || !auto || !manual || !notice || bounds.length !== 2) return;
+    if (!start || !end || !manual || !failed || !auto || !notice || bounds.length !== 2) return;
 
     let formatter;
     try {
@@ -41,7 +40,6 @@
         if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() + 1 !== +m[2] || d.getUTCDate() !== +m[3]) return null;
         return { time, fields: m.slice(1, 6).map(Number).concat(+(m[6] || 0)) };
     }
-    const validFraction = value => value === '' || /^[0-9]{6}$/.test(value);
     function resolve(value) {
         const civil = parse(value);
         if (!civil) return null;
@@ -66,15 +64,16 @@
     }
     const pickers = new Map();
     let changedEnd = manual.value === '1';
+    let calculationFailed = failed.value === '1';
+    if (calculationFailed) notice.textContent = 'Le recalcul précédent a échoué : corrigez la fin ou demandez une prévisualisation serveur.';
     function sync(input) {
         const picker = pickers.get(input);
         const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?$/.exec(input.value);
         picker.date.value = m ? m[1] : '';
-        const fraction = input === start ? startFraction.value : endFraction.value;
         const value = m ? m[2] + (m[3] ? ':' + m[3] : '') : '';
         picker.time.querySelectorAll('[data-extra]').forEach(option => option.remove());
-        if (value && (fraction !== '' || ![...picker.time.options].some(option => option.value === value))) {
-            const option = new Option(value + (fraction ? '.' + fraction : ''), value);
+        if (value && ![...picker.time.options].some(option => option.value === value)) {
+            const option = new Option(value, value);
             option.dataset.extra = '1';
             picker.time.add(option);
             option.selected = true;
@@ -84,33 +83,41 @@
     }
     function recalculate() {
         try {
+            if (form.dataset.originalStart && start.value.slice(0, 16) === form.dataset.originalStart) {
+                throw new Error('original');
+            }
             const instant = resolve(start.value);
-            if (instant === null || !validFraction(startFraction.value)) throw new Error();
+            if (instant === null || +start.value.slice(14, 16) % 15 !== 0 || start.value.length !== 16) throw new Error();
             const value = local(instant + Number(form.dataset.minutes) * 60000);
-            if (!value) throw new Error();
+            if (!value || value.length !== 16 || +value.slice(14, 16) % 15 !== 0 || resolve(value) !== instant + Number(form.dataset.minutes) * 60000) throw new Error();
             end.value = value;
-            endFraction.value = startFraction.value;
             auto.value = '1';
+            calculationFailed = false;
+            failed.value = '';
             sync(end);
-            notice.textContent = resolve(value) === null
-                ? "La fin calculée n'existe pas ou est ambiguë à Paris. Choisissez une autre heure."
-                : 'Fin recalculée en durée écoulée exacte.';
+            notice.textContent = 'Fin recalculée en durée écoulée exacte.';
         } catch (_) {
-            auto.value = '1';
-            notice.textContent = 'Début invalide ou calcul impossible : corrigez-le ou utilisez la prévisualisation serveur. La fin est inchangée.';
+            calculationFailed = true;
+            failed.value = '1';
+            notice.textContent = 'Début inchangé, invalide ou calcul impossible : choisissez la fin ou utilisez la prévisualisation serveur. La fin est inchangée.';
         }
     }
-    function changed(input) {
-        if (input === end || input === endFraction) {
-            changedEnd = true;
-            manual.value = '1';
-            auto.value = '';
-        } else if (!changedEnd) recalculate();
+    function chooseEnd() {
+        const wasFailed = calculationFailed;
+        changedEnd = true;
+        manual.value = '1';
+        calculationFailed = false;
+        failed.value = '';
+        if (wasFailed) notice.textContent = 'Fin modifiée manuellement. Vérifiez aussi le début avant de planifier.';
     }
-    function apply(input, fraction, newDate, newTime) {
+    function changed(input) {
+        if (input === end) chooseEnd();
+        else if (!changedEnd) recalculate();
+    }
+    function apply(input, newDate, newTime) {
         const parsed = parse(input.value);
-        if (!parsed || !validFraction(fraction.value)) {
-            notice.textContent = "Choix non appliqué : corrigez d'abord la date, l'heure et les microsecondes de cette borne.";
+        if (!parsed) {
+            notice.textContent = "Choix non appliqué : corrigez d'abord la date et l'heure de cette borne.";
             sync(input);
             return;
         }
@@ -126,13 +133,12 @@
         }
         input.value = next;
         sync(input);
-        notice.textContent = 'Choix appliqué ; secondes et microsecondes conservées.';
+        notice.textContent = 'Choix appliqué.';
         changed(input);
     }
     bounds.forEach(container => {
         const isStart = container.dataset.bound === 'start';
         const input = isStart ? start : end;
-        const fraction = isStart ? startFraction : endFraction;
         const picker = container.querySelector('.schedule-picker');
         if (!picker) return;
         const label = isStart ? 'Début' : 'Fin';
@@ -155,27 +161,38 @@
         sync(input);
         date.addEventListener('change', () => {
             if (!date.value) { notice.textContent = 'Choix non appliqué : choisissez une date.'; sync(input); return; }
-            apply(input, fraction, date.value, '');
+            apply(input, date.value, '');
         });
         time.addEventListener('change', () => {
             if (!time.value) { notice.textContent = 'Choix non appliqué : choisissez une heure.'; sync(input); return; }
-            apply(input, fraction, '', time.value.slice(0, 5));
+            apply(input, '', time.value.slice(0, 5));
         });
         input.addEventListener('change', () => { sync(input); changed(input); });
-        fraction.addEventListener('input', () => { sync(input); changed(fraction); });
-        container.querySelectorAll('button[name="preview"]').forEach(button => button.addEventListener('click', event => {
-            try {
-                const p = components(Date.now());
-                const d = new Date(utc(+p.year, +p.month, +p.day + (button.value.endsWith('tomorrow') ? 1 : 0), 0, 0, 0));
-                const dateValue = `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-                if (!/^\d{4}-/.test(dateValue)) throw new Error();
-                event.preventDefault();
-                apply(input, fraction, dateValue, '');
-            } catch (_) {
-                notice.textContent = 'Conversion indisponible : la prévisualisation serveur est utilisée.';
-            }
-        }));
+        input.addEventListener('input', () => {
+            if (isStart) {
+                if (!changedEnd) recalculate();
+            } else chooseEnd();
+        });
     });
     if (pickers.size !== 2) return;
+    form.addEventListener('submit', event => {
+        if (calculationFailed && (!event.submitter || event.submitter.name !== 'preview')) {
+            event.preventDefault();
+            notice.textContent = 'Le recalcul a échoué : choisissez la fin ou utilisez la prévisualisation serveur avant de planifier.';
+            end.focus();
+        }
+    });
+    form.querySelectorAll('button[name="preview"][value^="start_"]').forEach(button => button.addEventListener('click', event => {
+        try {
+            const p = components(Date.now());
+            const d = new Date(utc(+p.year, +p.month, +p.day + (button.value.endsWith('tomorrow') ? 1 : 0), 0, 0, 0));
+            const dateValue = `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+            if (!/^\d{4}-/.test(dateValue)) throw new Error();
+            event.preventDefault();
+            apply(start, dateValue, '');
+        } catch (_) {
+            notice.textContent = 'Conversion indisponible : la prévisualisation serveur est utilisée.';
+        }
+    }));
     pickers.forEach((_, input) => { input.closest('[data-bound]').querySelector('.schedule-picker').hidden = false; });
 })();

@@ -25,5 +25,11 @@ interface Session
     /** @return ?array<string,mixed> lu et supprimé */
     public function pullFlash(): ?array;
 
+    /** @param array<string,mixed> $snapshot */
+    public function storeScheduleSnapshot(array $snapshot): string;
+
+    /** @return ?array<string,mixed> */
+    public function scheduleSnapshot(string $id): ?array;
+
     public function close(): void;
 }

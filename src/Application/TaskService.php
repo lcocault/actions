@@ -144,9 +144,27 @@ final class TaskService
     /** @return array<string,mixed> */
     public function schedule(int $id, mixed $startsAt, mixed $endsAt): array
     {
-        return $this->repository->transaction(function () use ($id, $startsAt, $endsAt): array {
+        return $this->scheduleChecked($id, $startsAt, $endsAt, null);
+    }
+
+    /** @param array<string,mixed> $snapshot @return array<string,mixed> */
+    public function scheduleFromSnapshot(int $id, mixed $startsAt, mixed $endsAt, array $snapshot): array
+    {
+        return $this->scheduleChecked($id, $startsAt, $endsAt, $snapshot);
+    }
+
+    private function scheduleChecked(int $id, mixed $startsAt, mixed $endsAt, ?array $snapshot): array
+    {
+        return $this->repository->transaction(function () use ($id, $startsAt, $endsAt, $snapshot): array {
             $this->repository->lockScheduling();
             $current = $this->repository->find($id, true) ?? throw new TaskNotFound($id);
+            if ($snapshot !== null) {
+                foreach (['status', 'estimated_minutes', 'scheduled_start_at', 'scheduled_end_at'] as $field) {
+                    if (!array_key_exists($field, $snapshot) || $current[$field] !== $snapshot[$field]) {
+                        throw new ScheduleSnapshotConflict();
+                    }
+                }
+            }
             $from = TaskStatus::from($current['status']);
             if (!$from->canTransitionTo(TaskStatus::Scheduled)) {
                 throw new InvalidStatusTransition($id, $from, TaskStatus::Scheduled);

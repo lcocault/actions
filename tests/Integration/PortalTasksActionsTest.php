@@ -47,6 +47,12 @@ final class PortalTasksActionsTest extends DbTestCase
         if ($withToken) {
             $form += ['_csrf' => $this->session->csrfToken()];
         }
+        if ($withToken && !isset($form['schedule_form']) && preg_match('#^/tasks/(\d+)/schedule$#', $path, $match)) {
+            $page = $this->get('/tasks/' . $match[1]);
+            if (preg_match('/name="schedule_form" value="([a-f0-9]{64})"/', $page->body, $token)) {
+                $form['schedule_form'] = $token[1];
+            }
+        }
 
         return $this->kernel->handle(new Request('POST', $path, ['host' => self::HOST] + $headers, '', [], $form));
     }
@@ -349,7 +355,7 @@ final class PortalTasksActionsTest extends DbTestCase
         self::assertStringContainsString('name="starts_at"', $form);
         self::assertStringContainsString('name="ends_at"', $form);
         self::assertStringContainsString('name="_csrf" value="' . $this->session->csrfToken() . '"', $form);
-        self::assertStringContainsString('type="datetime-local" step="any"', $form);
+        self::assertStringContainsString('type="datetime-local" min="0001-01-01T00:00" step="900"', $form);
 
         $this->assertRedirect($this->post('/tasks/' . $id . '/schedule', [
             'starts_at' => '2099-01-01T11:00',
@@ -425,19 +431,16 @@ final class PortalTasksActionsTest extends DbTestCase
     {
         $task = $this->seed('Précision');
         $path = '/tasks/' . $task['id'] . '/schedule';
-        $this->assertRedirect($this->post($path, [
-            'starts_at' => '2099-01-03T11:00:12', 'starts_at_fraction' => '000001',
-            'ends_at' => '2099-01-03T12:00:13', 'ends_at_fraction' => '123450',
-        ]), '/tasks/' . $task['id']);
+        $this->service->schedule($task['id'], '2099-01-03T10:00:12.000001Z', '2099-01-03T11:00:13.123450Z');
         $saved = $this->service->get($task['id']);
         self::assertSame('2099-01-03T10:00:12.000001Z', $saved['scheduled_start_at']);
         self::assertSame('2099-01-03T11:00:13.123450Z', $saved['scheduled_end_at']);
         $page = $this->get('/tasks/' . $task['id'])->body;
-        self::assertStringContainsString('value="000001"', $page);
-        self::assertStringContainsString('value="123450"', $page);
+        self::assertStringNotContainsString('name="starts_at_fraction"', $page);
+        self::assertStringNotContainsString('name="ends_at_fraction"', $page);
         $this->assertRedirect($this->post($path, [
-            'starts_at' => '2099-01-03T11:00:12', 'starts_at_fraction' => '000001',
-            'ends_at' => '2099-01-03T12:00:13', 'ends_at_fraction' => '123450',
+            'starts_at' => '2099-01-03T11:00', 'starts_at_fraction' => '999999',
+            'ends_at' => '2099-01-03T12:00', 'ends_at_fraction' => '999999',
         ]), '/tasks/' . $task['id']);
         $savedAgain = $this->service->get($task['id']);
         self::assertSame($saved['scheduled_start_at'], $savedAgain['scheduled_start_at']);
@@ -450,11 +453,8 @@ final class PortalTasksActionsTest extends DbTestCase
             ['starts_at' => '2099-01-03T11:00:00.123456'],
             ['starts_at' => '<script>'],
             ['starts_at' => []],
-            ['starts_at_fraction' => '123'],
-            ['starts_at_fraction' => '1234567'],
-            ['starts_at_fraction' => '12345x'],
-            ['starts_at_fraction' => []],
-            ['ends_at_fraction' => null],
+            ['starts_at' => '2099-01-03T11:01'],
+            ['starts_at' => '2099-01-03T11:00:01'],
         ] as $invalid) {
             $r = $this->post($path, $invalid + $valid);
             $this->assertHtml($r, 422);
@@ -485,7 +485,7 @@ final class PortalTasksActionsTest extends DbTestCase
         $r = $this->post($path, ['preview' => 'recalculate', 'starts_at' => '2026-03-29T01:30'] + $values);
         $this->assertHtml($r, 200);
         self::assertStringContainsString('value="2026-03-29T03:30"', $r->body);
-        self::assertStringContainsString('value="000001"', $r->body);
+        self::assertStringNotContainsString('name="starts_at_fraction"', $r->body);
         self::assertSame($before, $this->snapshot());
     }
 
@@ -698,7 +698,11 @@ final class PortalTasksActionsTest extends DbTestCase
         $this->changeTo($main['id'], 'done');
         $pages['page de réouverture'] = $this->get('/tasks/' . $main['id'] . '/reopen')->body;
         foreach ($pages as $name => $body) {
-            self::assertStringNotContainsString('<script', $body, $name);
+            self::assertStringNotContainsString(self::XSS, $body, $name);
+            preg_match_all('#<script\b[^>]*>.*?</script>#is', $body, $scripts);
+            foreach ($scripts[0] as $script) {
+                self::assertSame('<script src="/assets/schedule.js" defer></script>', $script, $name);
+            }
             self::assertStringContainsString(self::XSS_ESCAPED, $body, $name);
         }
     }

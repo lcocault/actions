@@ -55,6 +55,7 @@ final class NativeSession implements Session
             throw new \RuntimeException('Session indisponible.');
         }
         $now = time();
+        unset($_SESSION['schedule_snapshots']);
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
         $_SESSION['authenticated_at'] = $now;
         $_SESSION['last_activity'] = $now;
@@ -99,6 +100,26 @@ final class NativeSession implements Session
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
+    }
+
+    public function storeScheduleSnapshot(array $snapshot): string
+    {
+        $this->start();
+        $snapshots = $_SESSION['schedule_snapshots'] ?? [];
+        $snapshots = array_filter($snapshots, static fn ($s): bool => is_array($s) && ($s['created'] ?? 0) > time() - 1800);
+        $snapshots = array_slice($snapshots, -63, null, true);
+        $id = bin2hex(random_bytes(32));
+        $snapshots[$id] = ['created' => time(), 'snapshot' => $snapshot];
+        $_SESSION['schedule_snapshots'] = $snapshots;
+        return $id;
+    }
+
+    public function scheduleSnapshot(string $id): ?array
+    {
+        $this->start();
+        $entry = $_SESSION['schedule_snapshots'][$id] ?? null;
+        return is_array($entry) && ($entry['created'] ?? 0) > time() - 1800 && is_array($entry['snapshot'] ?? null)
+            ? $entry['snapshot'] : null;
     }
 
     private function start(): void
