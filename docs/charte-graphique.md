@@ -1,10 +1,10 @@
 # Charte graphique du portail
 
-**Validé** : palette et critères de l’issue #34, icônes et info-bulles de l’issue #35, densité de l’issue #36. **Existant** : application dans `public/assets/portal.css` aux listes, détails, formulaires, projets, matrices, agenda et connexion.
+**Validé** : palette et critères de l’issue #34, icônes et info-bulles de l’issue #35, densité de l’issue #36, mode sombre #39. **Existant** : application dans `public/assets/portal.css` aux listes, détails, formulaires, projets, matrices, agenda et connexion.
 
 ## Couleurs et usages
 
-Toutes les couleurs du portail sont des variables `:root`; les gabarits n’en définissent pas. Les valeurs suivantes sont les valeurs effectives.
+Toutes les couleurs du portail sont des variables CSS; les gabarits n’en définissent pas. Les valeurs suivantes sont les valeurs effectives claires. `button-background`, `danger-border` et `now-line` valent respectivement `#6B3FA0`, `#B91C1C` et `#B91C1C`.
 
 | Variables `--color-*` | Valeurs | Usage |
 |---|---|---|
@@ -30,6 +30,30 @@ Toutes les couleurs du portail sont des variables `:root`; les gabarits n’en d
 | `due-overdue`, `due-today` | `#B91C1C`, `#A14A00` | Échéance dépassée et échéance du jour |
 
 Il n’existe pas d’état métier « bloquée » affiché : les couleurs `#FCE7EC` / `#9F1239` prévues par #34 ne sont pas appliquées à un nouvel état.
+
+### Palette sombre effective
+
+Le cookie `actions_theme` choisit Automatique, Clair ou Sombre; en automatique, `prefers-color-scheme` reste actif. `color-scheme` adapte les contrôles natifs. Sans cookie ou sans prise en charge du média, le repli est automatique puis clair. Aucun script ne choisit le thème.
+
+| Variables `--color-*` | Valeurs sombres |
+|---|---|
+| background; surface; border; field-border | `#17121F`; `#211A2C`; `#60546F`; `#9182A9` |
+| text; text-secondary; accent; button-background; button-text | `#EDE7F6`; `#B8ADCB`; `#C4A5F5`; `#7C4DCC`; `#FFFFFF` |
+| header-background; header-text; navigation-hover; navigation-text-active | `#2A1C40`; `#EDE7F6`; `#503478`; `#FFFFFF` |
+| focus; focus-outer; danger; danger-border; now-line | `#D35EE6`; `#FFFFFF`; `#A82032`; `#FF8A8A`; `#FF8A8A` |
+| success-background; success-text | `#173327`; `#A0E9B5` |
+| error-background; error-text | `#321C27`; `#FFB5B5` |
+| warning-background; warning-text; warning-border | `#3D2A0A`; `#F6C766`; `#F6C766` |
+| table-heading | `#30243F` |
+| status-todo-background; status-todo-text | `#2E2738`; `#D9D1E6` |
+| status-scheduled-background; status-scheduled-text | `#0F3A38`; `#7EDDD3` |
+| status-in-progress-background; status-in-progress-text | `#3D2A0A`; `#F6C766` |
+| status-done-background; status-done-text | `#123A22`; `#86E0A3` |
+| category-pro-background; category-pro-text | `#2A3244`; `#C9D3E6` |
+| category-perso-background; category-perso-text | `#3A2236`; `#EBB8DD` |
+| priority-empty; priority-filled; due-overdue; due-today | `#60546F`; `#C4A5F5`; `#FF8A8A`; `#F5B25C` |
+
+Adaptations à la référence #39 : bordure de champ éclaircie (`#7D6F93` ne suffit pas sur toutes les surfaces), focus `#D35EE6` compatible avec son anneau blanc, fonds distincts pour boutons/blocs et liens, rouge distinct pour bouton et bordure/heure. La palette « bloquée » ne crée pas de statut. Le trait d'heure possède un halo blanc pour rester visible sur les blocs; son centre rouge reste visible sur l'axe.
 
 La police de corps utilise la pile système; taille de base `.9375rem` (15 px avec une taille racine de 16 px), interligne 1,4, textes secondaires et effort de matrice à `.8125rem` (13 px à la même taille racine). Les tailles suivent la préférence de police du navigateur. Les tokens `--font-*`, `--space-*`, `--border-*`, `--radius-*` et `--layout-*` sont définis dans la feuille. Les champs sont à 16 px minimum sur mobile. Les champs de planification actuels restent de type `text` pour saisir explicitement le décalage UTC; `datetime-local` est également stylé sans modifier les vues.
 
@@ -101,6 +125,40 @@ Luminance relative WCAG 2.1, rapports arrondis à deux décimales; minimum 4,5:1
 | Bordure blanche de Déconnexion / bandeau; bouton accent | 13,67:1; 7,38:1 |
 
 Le magenta seul ne suffit pas sur le bandeau (2,90:1) ni sur la navigation courante (1,95:1). L’anneau blanc externe contraste avec le fond adjacent et avec le magenta (4,71:1), notamment lorsque le lien d’évitement recouvre le bandeau. Le fond de page courante seul ne contraste qu’à 1,49:1 avec le bandeau; son anneau intérieur blanc fournit le repère contrasté, indépendamment du focus. Les séparateurs et barres inactives sont décoratifs; les libellés, pictogrammes et messages explicites portent l’information.
+
+### Contrastes effectifs en sombre
+
+Rapports calculés sur les valeurs exactes, arrondis ensuite. Les couples couvrent aussi icônes portant les libellés, info-bulles (texte/surface), matrice et liste d'agenda. Le blanc sur fond de bloc vaut 5,54; les repères horaires utilisent texte/surface. Les traits de grille et barres inactives sont décoratifs; la liste détaillée et les noms indiquent les informations.
+
+| Premier token / fonds (dans l'ordre) | Ratios |
+|---|---|
+| text / background, surface, table-heading | 15,19; 13,90; 11,98 |
+| text-secondary / background, surface | 8,64; 7,91 |
+| accent / background, surface, table-heading, success-background, error-background, warning-background | 8,79; 8,05; 6,93; 6,53; 7,55; 6,55 |
+| button-text / button-background, danger | 5,54; 7,20 |
+| header-text / header-background | 12,97 |
+| navigation-text-active / navigation-hover, header-background | 9,98; 15,69 |
+| status-todo-text / status-todo-background | 9,71 |
+| status-scheduled-text / status-scheduled-background | 7,83 |
+| status-in-progress-text / status-in-progress-background | 8,66 |
+| status-done-text / status-done-background | 7,98 |
+| category-pro-text / category-pro-background | 8,51 |
+| category-perso-text / category-perso-background | 8,50 |
+| due-overdue / surface, background | 7,41; 8,10 |
+| due-today / surface, background | 9,13; 9,98 |
+| success-text / success-background | 9,63 |
+| error-text / error-background, surface, background | 9,41; 10,03; 10,96 |
+| warning-text / warning-background | 8,66 |
+| field-border / surface, background, header-background | 4,78; 5,22; 4,46 |
+| danger-border / surface, background, error-background, danger | 7,41; 8,10; 6,95; 3,17 |
+| warning-border / warning-background | 8,66 |
+| focus / surface, background, table-heading, success-background, error-background, warning-background, focus-outer | 5,22; 5,70; 4,49; 4,23; 4,89; 4,25; 3,22 |
+| focus-outer / header-background, navigation-hover, button-background | 15,69; 9,98; 5,54 |
+| button-background / surface, background | 3,04; 3,32 |
+| priority-filled / surface, background | 8,05; 8,79 |
+| now-line / surface | 7,41 |
+
+Dans les deux thèmes, le halo blanc de la ligne d'heure contraste avec les blocs (7,38 en clair, 5,54 en sombre), et son centre avec la surface (6,24 et 7,41). La bordure du sélecteur dans le bandeau contraste à 3,59 en clair et 4,46 en sombre. La bordure de danger claire est confondue avec son fond; ce fond contraste avec la surface à 6,24 et porte un texte blanc à 6,47.
 
 ## Grille hebdomadaire
 

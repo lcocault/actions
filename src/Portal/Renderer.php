@@ -9,17 +9,27 @@ use Actions\Http\Response;
 /** Construit les réponses HTML du portail (page, erreur, redirection) à partir des gabarits et de la session. */
 final class Renderer
 {
+    private string $theme = 'auto';
+    private string $returnPath = '';
+    private bool $showTheme = true;
     public function __construct(
         private readonly View $view,
         private readonly Session $session,
     ) {
     }
 
+    public function context(string $theme, string $returnPath, bool $showTheme): void
+    {
+        $this->theme = $theme;
+        $this->returnPath = $returnPath;
+        $this->showTheme = $showTheme;
+    }
+
     /** @param array<string,mixed> $vars */
     public function page(int $status, string $title, string $template, array $vars = []): Response
     {
         $content = $this->view->render($template, $vars);
-        $authenticated = $this->session->isAuthenticated();
+        $authenticated = $this->showTheme && $this->session->isAuthenticated();
         $activeNavigation = match (true) {
             $template === 'agenda' => 'agenda',
             $template === 'global_matrix' => 'matrix',
@@ -29,9 +39,12 @@ final class Renderer
         };
         $html = $this->view->render('layout', [
             'title' => $title,
-            'flash' => $this->session->pullFlash(),
-            'csrf' => $authenticated ? $this->csrf() : '',
+            'flash' => $this->showTheme ? $this->session->pullFlash() : null,
+            'csrf' => $this->showTheme ? $this->csrf() : '',
             'authenticated' => $authenticated,
+            'theme' => $this->theme,
+            'returnPath' => $this->returnPath,
+            'showTheme' => $this->showTheme,
             'activeNavigation' => $activeNavigation,
             'content' => $content,
         ]);
@@ -49,6 +62,8 @@ final class Renderer
         return new Response($status, ['Content-Type' => 'text/html; charset=utf-8'], $this->view->render('login', [
             'csrf' => $this->csrf(),
             'message' => $message,
+            'theme' => $this->theme,
+            'returnPath' => $this->returnPath,
         ]));
     }
 

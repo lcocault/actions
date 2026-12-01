@@ -8,6 +8,58 @@ use PHPUnit\Framework\TestCase;
 
 final class PortalPaletteTest extends TestCase
 {
+    public function testDarkPaletteAndAutomaticPaletteMatchAndContrast(): void
+    {
+        $css = (string) file_get_contents(__DIR__ . '/../../public/assets/portal.css');
+        self::assertSame(1, preg_match('/:root\[data-theme="dark"\]\s*\{([^}]+)\}/s', $css, $dark));
+        self::assertSame(1, preg_match('/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\[data-theme="auto"\]\s*\{([^}]+)\}/s', $css, $auto));
+        self::assertSame(preg_replace('/\s+/', '', $dark[1]), preg_replace('/\s+/', '', $auto[1]));
+        preg_match_all('/--color-([\w-]+):\s*(#[0-9A-F]{6});/i', $dark[1], $matches, PREG_SET_ORDER);
+        $colors = [];
+        foreach ($matches as $match) {
+            $colors[$match[1]] = $match[2];
+        }
+        $pairs = [
+            'text' => ['background', 'surface', 'table-heading'],
+            'text-secondary' => ['background', 'surface'],
+            'accent' => ['background', 'surface', 'table-heading', 'success-background', 'error-background', 'warning-background'],
+            'button-text' => ['button-background', 'danger'],
+            'header-text' => ['header-background'],
+            'navigation-text-active' => ['navigation-hover'],
+            'status-todo-text' => ['status-todo-background'],
+            'status-scheduled-text' => ['status-scheduled-background'],
+            'status-in-progress-text' => ['status-in-progress-background'],
+            'status-done-text' => ['status-done-background'],
+            'category-pro-text' => ['category-pro-background'],
+            'category-perso-text' => ['category-perso-background'],
+            'due-overdue' => ['surface', 'background'],
+            'due-today' => ['surface', 'background'],
+            'success-text' => ['success-background'],
+            'error-text' => ['error-background', 'surface', 'background'],
+            'warning-text' => ['warning-background'],
+        ];
+        foreach ($pairs as $foreground => $backgrounds) {
+            foreach ($backgrounds as $background) {
+                self::assertGreaterThanOrEqual(4.5, self::contrast($colors[$foreground], $colors[$background]), "$foreground / $background");
+            }
+        }
+        foreach ([
+            'field-border' => ['surface', 'background', 'header-background'],
+            'danger-border' => ['surface', 'background', 'error-background', 'danger'],
+            'warning-border' => ['warning-background'],
+            'focus' => ['surface', 'background', 'table-heading', 'success-background', 'error-background', 'warning-background', 'focus-outer'],
+            'focus-outer' => ['header-background', 'navigation-hover', 'button-background'],
+            'navigation-text-active' => ['header-background', 'navigation-hover'],
+            'button-background' => ['surface', 'background'],
+            'priority-filled' => ['surface', 'background'],
+            'now-line' => ['surface'],
+        ] as $foreground => $backgrounds) {
+            foreach ($backgrounds as $background) {
+                self::assertGreaterThanOrEqual(3.0, self::contrast($colors[$foreground], $colors[$background]), "$foreground / $background");
+            }
+        }
+    }
+
     public function testPrescribedPaletteAndAccessibleContrast(): void
     {
         $css = (string) file_get_contents(__DIR__ . '/../../public/assets/portal.css');
@@ -78,11 +130,11 @@ final class PortalPaletteTest extends TestCase
         self::assertSame(1, preg_match('/header\.site\s*\{[^}]*background:\s*var\(--color-header-background\)/s', $css));
         self::assertSame(1, preg_match('/header\.site nav a\s*\{[^}]*color:\s*var\(--color-header-text\)/s', $css));
         self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]\s*\{[^}]*background:\s*var\(--color-navigation-hover\);[^}]*color:\s*var\(--color-navigation-text-active\)/s', $css));
-        self::assertSame(1, preg_match('/header\.site a:focus-visible, header\.site button:focus-visible, \.skip:focus-visible\s*\{[^}]*box-shadow:[^;]*var\(--color-focus\);[^}]*outline:[^;]*var\(--color-focus-outer\);[^}]*outline-offset:\s*var\(--border-width-focus\)/s', $css));
+        self::assertSame(1, preg_match('/header\.site a:focus-visible, header\.site button:focus-visible, header\.site select:focus-visible, \.skip:focus-visible\s*\{[^}]*box-shadow:[^;]*var\(--color-focus\);[^}]*outline:[^;]*var\(--color-focus-outer\);[^}]*outline-offset:\s*var\(--border-width-focus\)/s', $css));
         self::assertSame(1, preg_match('/\.skip:focus\s*\{\s*left:\s*var\(--space-2\);\s*top:\s*var\(--space-2\)/', $css));
         self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]\s*\{[^}]*box-shadow:\s*inset 0 0 0 var\(--border-width-strong\) var\(--color-navigation-text-active\)/s', $css));
         self::assertSame(1, preg_match('/header\.site nav a\[aria-current="page"\]:focus-visible\s*\{[^}]*box-shadow:\s*inset 0 0 0 var\(--border-width-strong\) var\(--color-navigation-text-active\),\s*0 0 0 var\(--border-width-focus\) var\(--color-focus\)/s', $css));
-        self::assertSame(1, preg_match('/button, \.button\s*\{[^}]*background:\s*var\(--color-accent\); color:\s*var\(--color-button-text\)/s', $css));
+        self::assertSame(1, preg_match('/button, \.button\s*\{[^}]*background:\s*var\(--color-button-background\); color:\s*var\(--color-button-text\)/s', $css));
         self::assertSame(1, preg_match('/header\.site button\s*\{[^}]*border-color:\s*var\(--color-button-text\)/s', $css));
         self::assertSame(1, preg_match('/\.button\.danger, button\.danger\s*\{[^}]*color:\s*var\(--color-button-text\)/s', $css));
         self::assertSame(1, preg_match('/a\s*\{\s*color:\s*var\(--color-accent\)/', $css));
@@ -104,7 +156,7 @@ final class PortalPaletteTest extends TestCase
             self::assertSame(1, preg_match('/input\[type=' . $type . '\][^{]*\{[^}]*border:[^;]*var\(--color-field-border\)/s', $css));
             self::assertSame(1, preg_match('/input\[type=' . $type . '\][^{]*\{[^}]*font-size:\s*max\(var\(--font-size-base\), var\(--font-size-touch-min\)\)/s', $css));
         }
-        self::assertSame(0, preg_match('/#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(/i', preg_replace('/^:root \{.*?^\}\R?/ms', '', $css)));
+        self::assertSame(0, preg_match('/#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(/i', preg_replace('/--color-[\w-]+:\s*#[0-9a-f]{6};/i', '', $css)));
         foreach (glob(__DIR__ . '/../../src/Portal/Views/*.php') ?: [] as $file) {
             self::assertSame(0, preg_match('/(?:#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(|\bstyle\s*=)/i', (string) file_get_contents($file)), basename($file));
         }

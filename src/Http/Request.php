@@ -19,13 +19,14 @@ final class Request
         public readonly array $query = [],
         public readonly array $form = [],
         public readonly ?string $clientIp = null,
+        public readonly array $cookies = [],
     ) {
     }
 
     /** Copie de la requête avec un autre chemin (la requête reste immuable). */
     public function withPath(string $path): self
     {
-        return new self($this->method, $path, $this->headers, $this->body, $this->query, $this->form, $this->clientIp);
+        return new self($this->method, $path, $this->headers, $this->body, $this->query, $this->form, $this->clientIp, $this->cookies);
     }
 
     public function header(string $name): ?string
@@ -63,6 +64,7 @@ final class Request
             $query,
             $_POST,
             is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : null,
+            $_COOKIE,
         );
     }
 }

@@ -52,15 +52,20 @@ final class PortalAdapter
         private readonly string $portalPasswordHash = '',
         ?AgendaService $agenda = null,
         ?\Closure $now = null,
+        private readonly bool $secure = false,
     ) {
+        $this->basePath = $basePath;
         $this->renderer = new Renderer($view ?? new View(prefix: $basePath), $session);
         $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday(), $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now'));
         $this->projectPages = new ProjectPages($projects, $overview, $this->renderer);
         $this->agendaPages = $agenda === null ? null : new AgendaPages($agenda, $this->renderer, $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now'));
     }
 
+    private readonly string $basePath;
+
     public function handle(Request $request): Response
     {
+        $this->renderer->context(Theme::preference($request->cookies['actions_theme'] ?? null), '', false);
         try {
             $response = $this->dispatch($request);
         } catch (\Throwable $e) {
@@ -79,13 +84,17 @@ final class PortalAdapter
         if ($host === null || !in_array($host['name'], $this->allowedHosts, true)) {
             return $this->renderer->error(403, 'Accès refusé', 'Le portail refuse cette adresse d\'accès. Ouvrez-le par http://127.0.0.1 ou http://localhost (avec le même port), ou faites déclarer ce nom d\'hôte par l\'administrateur. Rien n\'a été enregistré.');
         }
+        $return = $request->method === 'GET'
+            ? Theme::returnPath($request->path . ($request->query === [] ? '' : '?' . http_build_query($request->query, '', '&', PHP_QUERY_RFC3986)))
+            : null;
+        $this->renderer->context(Theme::preference($request->cookies['actions_theme'] ?? null), $return ?? '', true);
 
         // 2. Route et protection de la session.
         $handlers = $this->route($request);
         if ($handlers === null) {
             return $this->notFound();
         }
-        if ($request->path !== '/login' && !$this->session->isAuthenticated()) {
+        if (!in_array($request->path, ['/login', '/theme'], true) && !$this->session->isAuthenticated()) {
             return $this->renderer->redirect('/login', $request->method === 'POST' ? 303 : 302);
         }
         // 3. Méthode.
@@ -118,9 +127,13 @@ final class PortalAdapter
         if ($path === '/login') {
             return ['GET' => fn (): Response => $this->renderer->login(), 'POST' => fn (): Response => $this->login($request)];
         }
+        if ($path === '/theme') {
+            return ['POST' => fn (): Response => $this->changeTheme($request)];
+        }
         if ($path === '/logout') {
             return ['POST' => fn (): Response => $this->logout()];
         }
+
         if ($path === '/') {
             return ['GET' => fn (): Response => $this->renderer->redirect('/tasks', 302)];
         }
@@ -168,6 +181,20 @@ final class PortalAdapter
             'required-actions' => ['POST' => fn (): Response => $this->pages->addRequiredAction($id, $request)],
             default => ['GET' => fn (): Response => $this->pages->deleteConfirm($id), 'POST' => fn (): Response => $this->pages->delete($id)],
         };
+    }
+
+    private function changeTheme(Request $request): Response
+    {
+        $value = $request->form['theme'] ?? null;
+        if (!is_string($value) || !in_array($value, ['auto', 'light', 'dark'], true)) {
+            return $this->renderer->error(422, 'Choix invalide', 'Choix de thème invalide.');
+        }
+        $return = Theme::returnPath($request->form['return'] ?? null)
+            ?? ($this->session->isAuthenticated() ? '/tasks' : '/login');
+        $cookie = 'actions_theme=' . $value . '; Expires=' . gmdate('D, d M Y H:i:s', time() + 31536000)
+            . ' GMT; Max-Age=31536000; Path=' . ($this->basePath !== '' ? $this->basePath : '/')
+            . '; HttpOnly; SameSite=Strict' . ($this->secure ? '; Secure' : '');
+        return new Response(303, ['Location' => $this->basePath . $return, 'Set-Cookie' => $cookie]);
     }
 
     private function login(Request $request): Response

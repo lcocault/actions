@@ -88,7 +88,7 @@ final class PortalViewsTest extends TestCase
         self::assertStringContainsString('.status-scheduled { background: var(--color-status-scheduled-background)', $css);
         self::assertStringContainsString('.category-pro { background: var(--color-category-pro-background)', $css);
         self::assertStringContainsString('.col-project a { overflow-wrap: normal; word-break: normal; }', $css);
-        self::assertSame(0, preg_match('/#[\da-f]{3,8}\b/i', preg_replace('/^:root \{.*?^\}\R?/ms', '', $css)));
+        self::assertSame(0, preg_match('/#[\da-f]{3,8}\b/i', preg_replace('/--color-[\w-]+:\s*#[0-9a-f]{6};/i', '', $css)));
     }
 
     public function testRendererMarksTheCurrentNavigationSection(): void

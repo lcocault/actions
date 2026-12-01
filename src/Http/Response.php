@@ -28,7 +28,7 @@ final class Response
     {
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
-            header($name . ': ' . $value);
+            header($name . ': ' . $value, strtolower($name) !== 'set-cookie');
         }
         header('X-Content-Type-Options: nosniff');
         echo $this->body;

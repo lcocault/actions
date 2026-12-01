@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="<?= $e($theme ?? 'auto') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +24,10 @@
     </form>
 <?php endif; ?>
   </nav>
-</header>
+  <?php if ($showTheme ?? false): ?>
+    <?= $render('theme_form', ['csrf' => $csrf, 'theme' => $theme, 'returnPath' => $returnPath]) ?>
+  <?php endif; ?>
+  </header>
 <main id="contenu">
 <?php if ($flash !== null): ?>
   <div class="flash flash-<?= $e($flash['type']) ?>" role="<?= $e($flash['type'] === 'error' ? 'alert' : 'status') ?>">

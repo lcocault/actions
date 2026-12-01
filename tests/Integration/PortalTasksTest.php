@@ -100,7 +100,7 @@ final class PortalTasksTest extends DbTestCase
     {
         $list = $this->get('/tasks');
         $this->assertHtml($list, 200);
-        self::assertStringContainsString('<html lang="fr">', $list->body);
+        self::assertStringContainsString('<html lang="fr" data-theme="auto">', $list->body);
         self::assertStringContainsString('Aucune tâche.', $list->body);
 
         $form = $this->get('/tasks/new');
