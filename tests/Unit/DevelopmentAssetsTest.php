@@ -58,4 +58,17 @@ final class DevelopmentAssetsTest extends TestCase
         self::assertNull(DevelopmentAssets::response('GET', '/actions/assets/portal.css', '', $assets));
         self::assertNull(DevelopmentAssets::response('GET', '/actions/assets/portal.css', '/actions', __DIR__));
     }
+
+    public function testServesOnlyKnownJavascriptUnderPrefix(): void
+    {
+        $assets = __DIR__ . '/../../public/assets';
+        $get = DevelopmentAssets::response('GET', '/actions/assets/schedule.js', '/actions', $assets);
+        self::assertNotNull($get);
+        self::assertSame('text/javascript; charset=utf-8', $get->headers['Content-Type']);
+        self::assertSame(file_get_contents($assets . '/schedule.js'), $get->body);
+        $head = DevelopmentAssets::response('HEAD', '/actions/assets/schedule.js', '/actions', $assets);
+        self::assertSame('', $head->body);
+        self::assertNull(DevelopmentAssets::response('POST', '/actions/assets/schedule.js', '/actions', $assets));
+        self::assertNull(DevelopmentAssets::response('GET', '/actions/assets/%73chedule.js', '/actions', $assets));
+    }
 }

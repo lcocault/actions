@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace Actions\Http;
 
-/** Service de la feuille de style préfixée, uniquement pour le serveur PHP de développement. */
+/** Service des assets connus sous préfixe, uniquement pour le serveur PHP de développement. */
 final class DevelopmentAssets
 {
     public static function response(string $method, string $path, string $prefix, string $directory): ?Response
     {
+        $files = ['portal.css' => 'text/css', 'schedule.js' => 'text/javascript'];
+        $name = substr($path, strlen($prefix . '/assets/'));
         if ($prefix === '' || !in_array($method, ['GET', 'HEAD'], true)
-            || $path !== $prefix . '/assets/portal.css') {
+            || !isset($files[$name]) || $path !== $prefix . '/assets/' . $name) {
             return null;
         }
 
         $root = realpath($directory);
-        $file = realpath($directory . '/portal.css');
+        $file = realpath($directory . '/' . $name);
         if ($root === false || $file === false
             || dirname($file) !== $root
             || !is_file($file) || !is_readable($file)) {
@@ -27,6 +29,6 @@ final class DevelopmentAssets
             return null;
         }
 
-        return new Response(200, ['Content-Type' => 'text/css; charset=utf-8'], $body);
+        return new Response(200, ['Content-Type' => $files[$name] . '; charset=utf-8'], $body);
     }
 }

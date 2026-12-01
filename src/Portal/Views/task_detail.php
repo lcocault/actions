@@ -34,6 +34,6 @@
 
 <?= $render('task_status', ['task' => $task, 'stateError' => $stateError, 'transitions' => $transitions, 'csrf' => $csrf]) ?>
 
-<?= $render('task_schedule', ['task' => $task, 'scheduleError' => $scheduleError, 'scheduleValues' => $scheduleValues, 'csrf' => $csrf]) ?>
+<?= $render('task_schedule', ['task' => $task, 'scheduleError' => $scheduleError, 'scheduleValues' => $scheduleValues, 'scheduleErrors' => $scheduleErrors ?? [], 'scheduleForm' => $scheduleForm ?? '', 'scheduleManual' => $scheduleManual ?? '', 'scheduleFailed' => $scheduleFailed ?? '', 'scheduleAuto' => $scheduleAuto ?? '', 'scheduleNeedsReload' => $scheduleNeedsReload ?? false, 'csrf' => $csrf]) ?>
 
 <?= $render('task_required_actions', ['task' => $task, 'statusById' => $statusById, 'candidates' => $candidates, 'requiredError' => $requiredError, 'requiredInput' => $requiredInput, 'csrf' => $csrf]) ?>

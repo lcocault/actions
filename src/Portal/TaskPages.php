@@ -10,6 +10,7 @@ use Actions\Application\ProjectService;
 use Actions\Application\TaskIsRequired;
 use Actions\Application\TaskNotFound;
 use Actions\Application\TaskService;
+use Actions\Application\ScheduleSnapshotConflict;
 use Actions\Application\TaskStatus;
 use Actions\Application\TaskUrgencyFilter;
 use Actions\Application\TaskValidator;
@@ -55,6 +56,7 @@ final class TaskPages
         private readonly ProjectService $projects,
         private readonly Renderer $renderer,
         private readonly \Closure $today,
+        private readonly \Closure $now,
     ) {
     }
 
@@ -122,6 +124,12 @@ final class TaskPages
         string $requiredInput = '',
         ?string $scheduleError = null,
         array $scheduleValues = [],
+        array $scheduleErrors = [],
+        string $scheduleForm = '',
+        string $scheduleManual = '',
+        string $scheduleFailed = '',
+        string $scheduleAuto = '',
+        bool $createScheduleForm = true,
     ): Response
     {
         // Task.required_actions ne porte que {id, title} : l'état des actions requises et la liste des
@@ -144,6 +152,46 @@ final class TaskPages
             ];
         }
 
+        if ($scheduleValues === []) {
+            if ($task['status'] === 'scheduled') {
+                $start = ParisSchedule::local(new \DateTimeImmutable($task['scheduled_start_at']));
+                $end = ParisSchedule::local(new \DateTimeImmutable($task['scheduled_end_at']));
+                $scheduleValues = ['starts_at' => substr($start['native'], 0, 16), 'ends_at' => substr($end['native'], 0, 16)];
+            } else {
+                $defaults = ParisSchedule::defaults(($this->now)(), $task['estimated_minutes'] ?? 60);
+                $scheduleValues = ['starts_at' => $defaults['starts_at'], 'ends_at' => $defaults['ends_at']];
+                try {
+                    $startInstant = ParisSchedule::input($scheduleValues['starts_at'], null);
+                } catch (\InvalidArgumentException $e) {
+                    $scheduleValues['ends_at'] = '';
+                    $scheduleErrors['starts_at'] = $e->getMessage();
+                }
+                if (!isset($scheduleErrors['starts_at'])) {
+                    try {
+                        $scheduleValues['ends_at'] = ParisSchedule::calculatedEnd($startInstant, ParisSchedule::duration($task['estimated_minutes']));
+                    } catch (\InvalidArgumentException $e) {
+                        $scheduleValues['ends_at'] = '';
+                        $scheduleErrors['ends_at'] = $e->getMessage();
+                    }
+                }
+            }
+            foreach (['starts_at', 'ends_at'] as $field) {
+                if ($scheduleValues[$field] !== '') {
+                    try {
+                        ParisSchedule::resolve($scheduleValues[$field], '');
+                    } catch (\InvalidArgumentException $e) {
+                        $scheduleErrors[$field] = $e->getMessage();
+                    }
+                }
+            }
+        }
+        if ($createScheduleForm && $scheduleForm === '' && in_array($task['status'], ['todo', 'scheduled'], true)) {
+            $scheduleForm = $this->renderer->storeScheduleSnapshot([
+                'id' => $task['id'], 'status' => $task['status'], 'estimated_minutes' => $task['estimated_minutes'],
+                'scheduled_start_at' => $task['scheduled_start_at'], 'scheduled_end_at' => $task['scheduled_end_at'],
+            ]);
+        }
+
         return $this->renderer->page($status, $task['title'], 'task_detail', [
             'task' => $task,
             'today' => ($this->today)(),
@@ -155,10 +203,13 @@ final class TaskPages
             'requiredError' => $requiredError,
             'requiredInput' => $requiredInput,
             'scheduleError' => $scheduleError,
-            'scheduleValues' => $scheduleValues + [
-                'starts_at' => Labels::scheduleInput($task['scheduled_start_at']),
-                'ends_at' => Labels::scheduleInput($task['scheduled_end_at']),
-            ],
+            'scheduleValues' => $scheduleValues,
+            'scheduleErrors' => $scheduleErrors,
+            'scheduleForm' => $scheduleForm,
+            'scheduleManual' => $scheduleManual,
+            'scheduleFailed' => $scheduleFailed,
+            'scheduleAuto' => $scheduleAuto,
+            'scheduleNeedsReload' => !$createScheduleForm,
             'csrf' => $this->renderer->csrf(),
         ]);
     }
@@ -228,18 +279,95 @@ final class TaskPages
     public function schedule(int $id, Request $request): Response
     {
         $task = $this->tasks->get($id);
-        $startsAt = $request->form['starts_at'] ?? null;
-        $endsAt = $request->form['ends_at'] ?? null;
-        $values = [
-            'starts_at' => is_string($startsAt) ? $startsAt : '',
-            'ends_at' => is_string($endsAt) ? $endsAt : '',
-        ];
+        $values = [];
+        $types = [];
+        foreach (['starts_at', 'ends_at'] as $field) {
+            $raw = $request->form[$field] ?? null;
+            $types[$field] = is_string($raw);
+            $values[$field] = is_string($raw) ? $raw : '';
+        }
+        $form = $request->form['schedule_form'] ?? null;
+        $manual = ($request->form['end_manual'] ?? '') === '1' ? '1' : '';
+        $failed = ($request->form['recalc_failed'] ?? '') === '1' ? '1' : '';
+        $auto = ($request->form['end_auto'] ?? '') === '1' ? '1' : '';
+        $snapshot = is_string($form) && preg_match('/^[a-f0-9]{64}$/D', $form) === 1 ? $this->renderer->scheduleSnapshot($form) : null;
+        if ($snapshot === null || ($snapshot['id'] ?? null) !== $id) {
+            return $this->detail($task, 422, scheduleError: 'Formulaire absent ou expiré. Rouvrez la tâche avant de planifier.', scheduleValues: $values, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto, createScheduleForm: false);
+        }
+        $action = $request->form['preview'] ?? '';
+        $errors = [];
+        if (array_key_exists('preview', $request->form) && (!is_string($action) || !in_array($action, ['start_today', 'start_tomorrow', 'recalculate'], true))) {
+            return $this->detail($task, 422, scheduleError: 'Action de prévisualisation invalide.', scheduleValues: $values, scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
+        }
+        if ($action !== '') {
+            $errorField = 'starts_at';
+            try {
+                if (!$types['starts_at']) {
+                    throw new \InvalidArgumentException(ParisSchedule::FORMAT);
+                }
+                $minute = ParisSchedule::minute($values['starts_at']);
+                if ($action === 'recalculate') {
+                    $start = ParisSchedule::input($minute, $snapshot['scheduled_start_at']);
+                    $errorField = 'ends_at';
+                    $values['ends_at'] = ParisSchedule::calculatedEnd($start, ParisSchedule::duration($snapshot['estimated_minutes']));
+                    $failed = '';
+                    $auto = '1';
+                } else {
+                    $date = ($this->now)()->setTimezone(new \DateTimeZone('Europe/Paris'));
+                    if ($action === 'start_tomorrow') {
+                        $date = $date->modify('+1 day');
+                    }
+                    if ((int) $date->format('Y') > 9999) {
+                        throw new \InvalidArgumentException('Date hors limites : choisissez une autre date.');
+                    }
+                    $values['starts_at'] = $date->format('Y-m-d') . substr($minute, 10);
+                    ParisSchedule::input($values['starts_at'], $snapshot['scheduled_start_at']);
+                }
+            } catch (\InvalidArgumentException $e) {
+                $errors[$errorField] = $e->getMessage();
+                if ($action === 'recalculate') {
+                    $failed = '1';
+                }
+            }
+            return $this->detail($task, $errors === [] ? 200 : 422, scheduleValues: $values, scheduleErrors: $errors, scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
+        }
+        $instants = [];
+        foreach (['starts_at', 'ends_at'] as $field) {
+            try {
+                if (!$types[$field]) {
+                    throw new \InvalidArgumentException(ParisSchedule::FORMAT);
+                }
+                $original = $snapshot['scheduled_' . ($field === 'starts_at' ? 'start' : 'end') . '_at'];
+                $instants[$field] = ParisSchedule::input($values[$field], $original);
+            } catch (\InvalidArgumentException $e) {
+                $errors[$field] = $e->getMessage();
+            }
+        }
+        if ($auto === '1' && isset($instants['starts_at'], $instants['ends_at'])) {
+            try {
+                $calculated = ParisSchedule::calculatedEnd($instants['starts_at'], ParisSchedule::duration($snapshot['estimated_minutes']));
+                if ($calculated === ParisSchedule::minute($values['ends_at'])) {
+                    $instants['ends_at'] = ParisSchedule::input($calculated, null);
+                }
+            } catch (\InvalidArgumentException) {
+                // Une fin manuelle valide reste possible si le calcul automatique échoue.
+            }
+        }
+        if ($errors !== []) {
+            return $this->detail($task, 422, scheduleValues: $values, scheduleErrors: $errors, scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
+        }
         try {
-            $this->tasks->schedule($id, $startsAt, $endsAt);
+            $this->tasks->scheduleFromSnapshot($id, $instants['starts_at']->format('Y-m-d\TH:i:s.u\Z'), $instants['ends_at']->format('Y-m-d\TH:i:s.u\Z'), $snapshot);
+        } catch (ScheduleSnapshotConflict) {
+            return $this->detail($this->tasks->get($id), 409, scheduleError: 'La tâche a changé depuis l’ouverture. Rechargez la page avant de planifier.', scheduleValues: $values, scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
         } catch (TaskNotFound $e) {
             throw $e;
         } catch (DomainError $e) {
-            return $this->detail($task, DomainStatus::of($e) ?? 500, scheduleError: Messages::for($e), scheduleValues: $values);
+            $message = Messages::for($e);
+            if ($e->code() === 'period_invalid') {
+                return $this->detail($task, DomainStatus::of($e) ?? 422, scheduleValues: $values, scheduleErrors: ['ends_at' => $message], scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
+            }
+            return $this->detail($task, DomainStatus::of($e) ?? 500, scheduleError: $message, scheduleValues: $values, scheduleForm: $form, scheduleManual: $manual, scheduleFailed: $failed, scheduleAuto: $auto);
         }
         $this->renderer->flash(['type' => 'success', 'text' => 'Tâche planifiée.']);
 

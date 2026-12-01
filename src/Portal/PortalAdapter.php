@@ -25,7 +25,7 @@ use Actions\Http\Response;
 final class PortalAdapter
 {
     private const SECURITY_HEADERS = [
-        'Content-Security-Policy' => "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         'X-Content-Type-Options' => 'nosniff',
         // `same-origin` et non `no-referrer` : avec `no-referrer`, des navigateurs envoient `Origin: null` sur les POST
         // de formulaire, ce que la garde refuse. Rien n'est transmis aux autres origines.
@@ -54,7 +54,7 @@ final class PortalAdapter
         ?\Closure $now = null,
     ) {
         $this->renderer = new Renderer($view ?? new View(prefix: $basePath), $session);
-        $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday());
+        $this->pages = new TaskPages($tasks, $projects, $this->renderer, $today ?? ProjectOverviewService::parisToday(), $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now'));
         $this->projectPages = new ProjectPages($projects, $overview, $this->renderer);
         $this->agendaPages = $agenda === null ? null : new AgendaPages($agenda, $this->renderer, $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now'));
     }

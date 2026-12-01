@@ -189,6 +189,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); align-items: end; margin-bottom: var(--space-4); padding: var(--space-4); background: var(--color-surface); border: var(--border-width) solid var(--color-border); }
 .field { margin-bottom: var(--space-4); }
+.schedule-picker:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+.schedule-picker label { display: flex; flex-direction: column; gap: var(--space-1); }
 .filters .field { margin-bottom: 0; min-width: 0; max-width: 100%; }
 .field.check { display: flex; gap: var(--space-2); align-items: center; }
 label { display: block; font-weight: var(--font-weight-emphasis); margin-bottom: var(--space-1); }
