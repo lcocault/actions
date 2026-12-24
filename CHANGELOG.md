@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 2026-12-24
+
+- Issue #46 : la liste des projets distingue les tâches terminées des tâches non terminées et affiche la somme de leurs estimations renseignées. Les tâches terminées ne contribuent pas à cette somme; sans estimation disponible, la page indique « Non renseignée ». Une requête agrégée conserve les projets vides; les contrats REST/MCP restent inchangés. Aucune migration ni dépendance ajoutée.
+- Vérifications : PostgreSQL 16 local, `PortalProjectsTest::testListShowsCompletedAndOpenTaskCountsAndRemainingEstimate` (1 test / 14 assertions), `RestProjectsTest::testListReturnsTheSixProjects` (1 / 6) et `McpListProjectsTest::testResultIsByteIdenticalToRestList` (1 / 5); PHPUnit 8.5.57, `PortalIconsTest::testProjectActionsPreserveContextAndEscapeIt` (1 / 7). Syntaxe PHP des fichiers modifiés et `git diff --check` réussis.
+- Limites : `composer install` n’a pas pu télécharger les dépendances PHPUnit 12 (authentification GitHub requise); les tests ciblés ont été lancés avec PHPUnit système 8.5.57 et un chargeur temporaire. Une autre méthode de `PortalIconsTest` échoue sous cette version avec `estimated_minutes` absent de sa fixture de planification; le test ciblé passe. Suite complète, rendu navigateur et AlwaysData non vérifiés.
+
 ## 2026-12-01
 
 - Issue #39 : sélecteur Automatique/Clair/Sombre indépendant sur connexion et portail, route POST protégée, cookie propre au navigateur et retour local validé. Préférence système vivante sans script; palettes variables, fond de bouton distinct des liens, bordures et focus adaptés, halo du trait d'heure. Valeurs et rapports WCAG calculés dans la charte. Aucune migration ajoutée, aucune dépendance ni changement REST/MCP.

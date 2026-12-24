@@ -29,14 +29,26 @@ final class PortalIconsTest extends TestCase
     public function testProjectActionsPreserveContextAndEscapeIt(): void
     {
         $html = (new View(prefix: '/app'))->render('project_list', [
-            'projects' => [['id' => 3, 'name' => 'A & "B"', 'category' => 'Pro', 'task_count' => 0]],
+            'projects' => [[
+                'id' => 3, 'name' => 'A & "B"', 'category' => 'Pro', 'done_count' => 2,
+                'non_done_count' => 3, 'estimated_minutes' => 90,
+            ]],
         ]);
+        self::assertSame(1, preg_match('#<td>2</td>\s*<td>3</td>\s*<td>1h30</td>#', $html));
         foreach (['Modifier' => 'edit', 'Supprimer' => 'delete'] as $label => $action) {
             self::assertStringContainsString('href="/app/projects/3/' . $action . '" aria-label="' . $label . ' le projet A &amp; &quot;B&quot;" data-tooltip="' . $label . '"', $html);
         }
         self::assertStringContainsString('button danger icon-action tooltip', $html);
         self::assertStringContainsString('d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 3v9m4-9v9"', $html);
         self::assertStringNotContainsString('/app/assets/icons.svg', $html);
+
+        $withoutEstimate = (new View())->render('project_list', [
+            'projects' => [[
+                'id' => 4, 'name' => 'Vide', 'category' => 'Pro', 'done_count' => 0,
+                'non_done_count' => 0, 'estimated_minutes' => null,
+            ]],
+        ]);
+        self::assertSame(1, preg_match('#<td>0</td>\s*<td>0</td>\s*<td>Non renseignée</td>#', $withoutEstimate));
     }
 
     public function testTaskListRendersBothStatusAndCategoryWithoutChangingLinks(): void
