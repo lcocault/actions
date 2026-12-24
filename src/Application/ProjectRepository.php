@@ -19,6 +19,32 @@ final class ProjectRepository extends PdoRepository
         return array_map($this->toProject(...), $this->run(self::LIST_SQL . ' ORDER BY lower(p.name), p.id')->fetchAll());
     }
 
+    /**
+     * Synthèse des états et estimations pour la liste du portail, incluant les projets sans tâche.
+     *
+     * @return list<array{id:int,name:string,category:string,done_count:int,non_done_count:int,estimated_minutes:?int}>
+     */
+    public function findProjectSummaries(): array
+    {
+        $rows = $this->run(
+            "SELECT p.id, p.name, p.category,"
+            . " count(t.id) FILTER (WHERE t.status = 'done') AS done_count,"
+            . " count(t.id) FILTER (WHERE t.status <> 'done') AS non_done_count,"
+            . " sum(t.estimated_minutes) FILTER (WHERE t.status <> 'done') AS estimated_minutes"
+            . ' FROM projects p LEFT JOIN tasks t ON t.project_id = p.id'
+            . ' GROUP BY p.id ORDER BY lower(p.name), p.id',
+        )->fetchAll();
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => (string) $row['name'],
+            'category' => (string) $row['category'],
+            'done_count' => (int) $row['done_count'],
+            'non_done_count' => (int) $row['non_done_count'],
+            'estimated_minutes' => $row['estimated_minutes'] === null ? null : (int) $row['estimated_minutes'],
+        ], $rows);
+    }
+
     /** @return ?array{id:int,name:string,category:string,task_count:int} */
     public function find(int $id): ?array
     {

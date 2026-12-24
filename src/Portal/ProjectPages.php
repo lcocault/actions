@@ -32,7 +32,7 @@ final class ProjectPages
 
     public function list(): Response
     {
-        return $this->renderer->page(200, 'Projets', 'project_list', ['projects' => $this->projects->list()]);
+        return $this->renderer->page(200, 'Projets', 'project_list', ['projects' => $this->overview->list()]);
     }
 
     public function show(int $id): Response

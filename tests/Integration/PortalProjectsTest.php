@@ -92,10 +92,17 @@ final class PortalProjectsTest extends DbTestCase
 
     // ----- Liste -----
 
-    public function testListShowsHomeProjectsWithCategoryAndTaskCount(): void
+    public function testListShowsCompletedAndOpenTaskCountsAndRemainingEstimate(): void
     {
-        $this->seed('A');
-        $this->seed('B');
+        $this->seed('À faire', 'OPF', ['estimated_minutes' => 30]);
+        $scheduled = $this->seed('Planifiée', 'OPF', ['estimated_minutes' => 45]);
+        $stmt = $this->pdo->prepare("UPDATE tasks SET status = 'scheduled', scheduled_start_at = '2026-10-20T08:00:00Z', scheduled_end_at = '2026-10-20T09:00:00Z' WHERE id = ?");
+        $stmt->execute([$scheduled['id']]);
+        $inProgress = $this->seed('En cours');
+        $this->tasks->changeStatus($inProgress['id'], 'in_progress');
+        $done = $this->seed('Terminée', 'OPF', ['estimated_minutes' => 120]);
+        $this->tasks->changeStatus($done['id'], 'in_progress');
+        $this->tasks->changeStatus($done['id'], 'done');
         $r = $this->get('/projects');
         $this->assertHtml($r, 200);
         self::assertStringContainsString('<title>Projets — Actions</title>', $r->body);
@@ -105,8 +112,8 @@ final class PortalProjectsTest extends DbTestCase
         foreach (['Divers Pro', 'Divers Perso', 'MS-HR', 'Jardin/Maison', 'OPF', 'Erendil', 'Nouveau projet'] as $name) {
             self::assertStringContainsString($name, $text);
         }
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td><span class="category-badge category-perso icon-badge tooltip"[^>]*aria-label="Perso".*?</span></td>\s*<td>2</td>#s', $r->body);
-        self::assertMatchesRegularExpression('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td><span class="category-badge category-pro icon-badge tooltip"[^>]*aria-label="Pro".*?</span></td>\s*<td>0</td>#s', $r->body);
+        self::assertSame(1, preg_match('#<a href="/projects/' . $this->id('OPF') . '">OPF</a></td>\s*<td><span class="category-badge category-perso icon-badge tooltip"[^>]*aria-label="Perso".*?</span>\s*</td>\s*<td>1</td>\s*<td>3</td>\s*<td>1h15</td>#s', $r->body));
+        self::assertSame(1, preg_match('#<a href="/projects/' . $this->id('MS-HR') . '">MS-HR</a></td>\s*<td><span class="category-badge category-pro icon-badge tooltip"[^>]*aria-label="Pro".*?</span>\s*</td>\s*<td>0</td>\s*<td>0</td>\s*<td>Non renseignée</td>#s', $r->body));
     }
 
     // ----- Création -----
