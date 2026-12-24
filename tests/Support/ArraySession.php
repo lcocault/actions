@@ -34,7 +34,7 @@ final class ArraySession implements Session
         $now = $this->now();
         if ($this->authenticatedAt === null || $this->lastActivity === null
             || $now < $this->authenticatedAt || $now < $this->lastActivity
-            || $now - $this->authenticatedAt >= 28_800 || $now - $this->lastActivity >= 1_800) {
+            || $now - $this->authenticatedAt >= 36_000 || $now - $this->lastActivity >= 36_000) {
             $this->authenticatedAt = null;
             $this->lastActivity = null;
 

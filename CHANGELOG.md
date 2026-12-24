@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 2026-12-24
+
+- Issue #48 : expiration de la session portail après 10 h d’inactivité ou 10 h absolues; durée du cookie et `session.gc_maxlifetime` fixées à 10 h. Les instantanés de planification restent limités à 30 min. Aucune migration ni dépendance.
+- Vérifications du Developer : `AuthenticationTest` avec PHPUnit système 8.5.57, 10 tests et 82 assertions réussis; syntaxe PHP des trois fichiers modifiés et `git diff --check` réussis. Vérification manuelle de la session native : expiration et options du cookie et du ramasse-miettes à 36 000 secondes.
+- Non vérifiés : PHPUnit 12 (installation Composer impossible faute d’authentification GitHub), suite complète et comportement des sessions sur AlwaysData.
+
 ## 2026-12-01
 
 - Issue #39 : sélecteur Automatique/Clair/Sombre indépendant sur connexion et portail, route POST protégée, cookie propre au navigateur et retour local validé. Préférence système vivante sans script; palettes variables, fond de bouton distinct des liens, bordures et focus adaptés, halo du trait d'heure. Valeurs et rapports WCAG calculés dans la charte. Aucune migration ajoutée, aucune dépendance ni changement REST/MCP.
