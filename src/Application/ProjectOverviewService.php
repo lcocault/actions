@@ -8,7 +8,8 @@ namespace Actions\Application;
  * Synthèse par état et matrice d'Eisenhower (importance x urgence), calculées sur une seule lecture des tâches
  * d'un projet ou de tous les projets (cellules + hors grille = total, par construction).
  *
- * `overview()` renvoie `ProjectOverview`; `globalOverview()` renvoie les mêmes champs sans `project`.
+ * `list()` renvoie la synthèse de la liste des projets; `overview()` renvoie `ProjectOverview`;
+ * `globalOverview()` renvoie les mêmes champs sans `project`.
  * Forme (`ProjectOverview`) : project (Project), today (AAAA-MM-JJ), summary {todo,scheduled,in_progress,done,total},
  * matrix {columns, rows[{importance, cells{late,week,month,later}}]}, outside {done:{count}, no_due_date:{count,tasks}}.
  * MatrixCell = {count, estimated_minutes, tasks[{id,title,status,due_date,late,estimated_minutes}]}.
@@ -31,6 +32,16 @@ final class ProjectOverviewService
     public static function parisToday(): \Closure
     {
         return static fn (): string => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
+    }
+
+    /**
+     * Synthèses de tous les projets pour la liste du portail, sans modifier le contrat ProjectService.
+     *
+     * @return list<array{id:int,name:string,category:string,done_count:int,non_done_count:int,estimated_minutes:?int}>
+     */
+    public function list(): array
+    {
+        return $this->projects->findProjectSummaries();
     }
 
     /**
