@@ -2,6 +2,10 @@
 
 ## 2026-12-24
 
+- Issue #48 : expiration de la session portail après 10 h d’inactivité ou 10 h absolues; durée du cookie et `session.gc_maxlifetime` fixées à 10 h. Les instantanés de planification restent limités à 30 min. Aucune migration ni dépendance.
+- Vérifications du Developer : `AuthenticationTest` avec PHPUnit système 8.5.57, 10 tests et 82 assertions réussis; syntaxe PHP des trois fichiers modifiés et `git diff --check` réussis. Vérification manuelle de la session native : expiration et options du cookie et du ramasse-miettes à 36 000 secondes.
+- Non vérifiés : PHPUnit 12 (installation Composer impossible faute d’authentification GitHub), suite complète et comportement des sessions sur AlwaysData.
+
 - Issue #46 : la liste des projets distingue les tâches terminées des tâches non terminées et affiche la somme de leurs estimations renseignées. Les tâches terminées ne contribuent pas à cette somme; sans estimation disponible, la page indique « Non renseignée ». Une requête agrégée conserve les projets vides; les contrats REST/MCP restent inchangés. Aucune migration ni dépendance ajoutée.
 - Vérifications : PostgreSQL 16 local, `PortalProjectsTest::testListShowsCompletedAndOpenTaskCountsAndRemainingEstimate` (1 test / 14 assertions), `RestProjectsTest::testListReturnsTheSixProjects` (1 / 6) et `McpListProjectsTest::testResultIsByteIdenticalToRestList` (1 / 5); PHPUnit 8.5.57, `PortalIconsTest::testProjectActionsPreserveContextAndEscapeIt` (1 / 7). Syntaxe PHP des fichiers modifiés et `git diff --check` réussis.
 - Limites : `composer install` n’a pas pu télécharger les dépendances PHPUnit 12 (authentification GitHub requise); les tests ciblés ont été lancés avec PHPUnit système 8.5.57 et un chargeur temporaire. Une autre méthode de `PortalIconsTest` échoue sous cette version avec `estimated_minutes` absent de sa fixture de planification; le test ciblé passe. Suite complète, rendu navigateur et AlwaysData non vérifiés.

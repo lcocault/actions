@@ -125,9 +125,16 @@ final class AuthenticationTest extends HttpTestCase
             return $now;
         });
         $kernel = Bootstrap::kernel($this->config(), $session);
-        $now += 1_800;
+        $now += 35_999;
 
-        $response = $kernel->handle(new Request('GET', '/tasks', ['host' => '127.0.0.1:8080']));
+        $response = $kernel->handle(new Request('GET', '/', ['host' => '127.0.0.1:8080']));
+        self::assertSame(302, $response->status);
+        self::assertSame('/tasks', $response->headers['Location']);
+        // Une nouvelle authentification permet de tester l'inactivité sans atteindre la limite absolue.
+        $session->authenticate();
+        $now += 36_000;
+
+        $response = $kernel->handle(new Request('GET', '/', ['host' => '127.0.0.1:8080']));
         self::assertSame(302, $response->status);
         self::assertSame('/login', $response->headers['Location']);
     }
@@ -139,13 +146,13 @@ final class AuthenticationTest extends HttpTestCase
             return $now;
         });
         $kernel = Bootstrap::kernel($this->config(), $session);
-        for ($elapsed = 1_700; $elapsed < 28_800; $elapsed += 1_700) {
-            $now = 1_800_000_000 + $elapsed;
-            self::assertSame(200, $kernel->handle(new Request('GET', '/tasks', ['host' => '127.0.0.1:8080']))->status);
-        }
-        $now = 1_800_000_000 + 28_800;
+        $now += 35_999;
+        $response = $kernel->handle(new Request('GET', '/', ['host' => '127.0.0.1:8080']));
+        self::assertSame(302, $response->status);
+        self::assertSame('/tasks', $response->headers['Location']);
+        ++$now;
 
-        $response = $kernel->handle(new Request('GET', '/tasks', ['host' => '127.0.0.1:8080']));
+        $response = $kernel->handle(new Request('GET', '/', ['host' => '127.0.0.1:8080']));
         self::assertSame(302, $response->status);
         self::assertSame('/login', $response->headers['Location']);
     }
@@ -156,8 +163,102 @@ final class AuthenticationTest extends HttpTestCase
         self::assertTrue($options['cookie_httponly']);
         self::assertTrue($options['cookie_secure']);
         self::assertSame('Strict', $options['cookie_samesite']);
-        self::assertSame(28_800, $options['cookie_lifetime']);
-        self::assertSame(28_800, $options['gc_maxlifetime']);
+        self::assertSame(36_000, $options['cookie_lifetime']);
+        self::assertSame(36_000, $options['gc_maxlifetime']);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testNativeSessionLimitsAndPortalRedirects(): void
+    {
+        session_save_path(sys_get_temp_dir());
+        $session = new NativeSession(true, '/actions');
+        try {
+            $session->authenticate();
+            self::assertSame(36_000, session_get_cookie_params()['lifetime']);
+            self::assertSame('36000', ini_get('session.gc_maxlifetime'));
+            self::assertSame('/actions', session_get_cookie_params()['path']);
+            self::assertTrue(session_get_cookie_params()['secure']);
+            self::assertTrue(session_get_cookie_params()['httponly']);
+            self::assertSame('Strict', session_get_cookie_params()['samesite']);
+
+            $now = time();
+            // Inactivité isolée : valeurs synthétiques, car les deux durées sont égales.
+            $_SESSION['authenticated_at'] = $now;
+            $_SESSION['last_activity'] = $now - 35_995;
+            self::assertTrue($session->isAuthenticated());
+            self::assertGreaterThanOrEqual($now, $_SESSION['last_activity']);
+
+            $now = time();
+            $_SESSION['authenticated_at'] = $now - 35_995;
+            $_SESSION['last_activity'] = $now;
+            self::assertTrue($session->isAuthenticated());
+
+            foreach ([36_000, 36_001] as $elapsed) {
+                $now = time();
+                // Valeurs artificielles pour isoler l'inactivité de la limite absolue égale.
+                $_SESSION['authenticated_at'] = $now;
+                $_SESSION['last_activity'] = $now - $elapsed;
+                self::assertFalse($session->isAuthenticated());
+                self::assertArrayNotHasKey('authenticated_at', $_SESSION);
+                self::assertArrayNotHasKey('last_activity', $_SESSION);
+
+                $_SESSION['authenticated_at'] = $now - $elapsed;
+                $_SESSION['last_activity'] = $now;
+                self::assertFalse($session->isAuthenticated());
+            }
+
+            $snapshot = $session->storeScheduleSnapshot(['task' => 1]);
+            $_SESSION['schedule_snapshots'][$snapshot]['created'] = time() - 1_795;
+            self::assertSame(['task' => 1], $session->scheduleSnapshot($snapshot));
+            $_SESSION['schedule_snapshots'][$snapshot]['created'] = time() - 1_800;
+            self::assertNull($session->scheduleSnapshot($snapshot));
+            $session->storeScheduleSnapshot(['task' => 2]);
+            self::assertArrayNotHasKey($snapshot, $_SESSION['schedule_snapshots']);
+
+            $kernel = Bootstrap::kernel($this->config(), $session);
+            $request = new Request('GET', '/', ['host' => '127.0.0.1:8080']);
+            $session->authenticate();
+            $_COOKIE['actions_session'] = session_id();
+            $response = $kernel->handle($request);
+            self::assertSame(302, $response->status);
+            self::assertSame('/tasks', $response->headers['Location']);
+            $session->csrfToken();
+            self::assertSame(PHP_SESSION_ACTIVE, session_status());
+            $_SESSION['authenticated_at'] = time() - 36_000;
+            $_SESSION['last_activity'] = time();
+            $response = $kernel->handle($request);
+            self::assertSame(302, $response->status);
+            self::assertSame('/login', $response->headers['Location']);
+            $session->csrfToken();
+            self::assertArrayNotHasKey('authenticated_at', $_SESSION);
+            self::assertArrayNotHasKey('last_activity', $_SESSION);
+        } finally {
+            if (session_status() !== PHP_SESSION_ACTIVE && session_id() !== '') {
+                $session->csrfToken();
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION = [];
+                session_destroy();
+            }
+        }
+    }
+
+    public function testArraySessionScheduleSnapshotStillExpiresAfterThirtyMinutes(): void
+    {
+        $now = 1_800_000_000;
+        $session = new ArraySession(true, static function () use (&$now): int {
+            return $now;
+        });
+        $snapshot = $session->storeScheduleSnapshot(['task' => 1]);
+        $now += 1_799;
+        self::assertSame(['task' => 1], $session->scheduleSnapshot($snapshot));
+        ++$now;
+        self::assertNull($session->scheduleSnapshot($snapshot));
     }
 
     private function config(): Config

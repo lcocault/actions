@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Actions\Portal;
 
-/** Session PHP native : cookie `actions_session` (HttpOnly, SameSite=Strict, Secure si HTTPS), durée maximale = 8 h. */
+/** Session PHP native : cookie `actions_session` (HttpOnly, SameSite=Strict, Secure si HTTPS), durée maximale = 10 h. */
 final class NativeSession implements Session
 {
     private const COOKIE = 'actions_session';
-    private const MAX_AGE = 28_800;
-    private const IDLE_TIMEOUT = 1_800;
+    private const MAX_AGE = 36_000;
+    private const IDLE_TIMEOUT = 36_000;
 
     public function __construct(private readonly bool $secure = false, private readonly string $cookiePath = '/')
     {
